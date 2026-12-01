@@ -25,9 +25,6 @@ const COLORS = {
   nose: '#f07a3c',
 }
 
-/** 게임 그림용 정지 포즈 표정 */
-export type PortraitFace = 'normal' | 'happy' | 'sulky'
-
 const material = (color: string, roughness = 0.6) => new THREE.MeshStandardMaterial({ color, roughness })
 
 /**
@@ -62,8 +59,6 @@ export class Character {
   private smileTime = 0
   private readonly faces = { normal: faceTexture('normal'), happy: faceTexture('happy'), sleep: faceTexture('sleep') }
   private readonly faceMaterial = new THREE.MeshStandardMaterial({ map: this.faces.normal, roughness: 0.65 })
-  /** 설거지 벌칙 표정 (게임 그림에서만 써서 필요할 때 만들어요) */
-  private sulkyFace: THREE.CanvasTexture | null = null
   private spot: Spot | null = null
   /** 드래그 방향 (월드 xz 단위 벡터)과 세기(0~1). null이면 드래그 중이 아니에요 */
   private steerDir: THREE.Vector3 | null = null
@@ -92,21 +87,6 @@ export class Character {
       this.emoteSprites[action] = createEmote(text)
     }
     this.emotes.add(...Object.values(this.emoteSprites))
-  }
-
-  /**
-   * 게임 창 같은 2D 화면에 그림으로 쓸 정지 포즈 (src/ui/ramen/portrait.ts).
-   * 정면을 보고 서서 표정 · 팔만 바꿔요. 방에서 움직이는 캐릭터와는 따로 만든 인스턴스에만 쓰세요.
-   */
-  posePortrait(face: PortraitFace, arms: 'down' | 'up' | 'scrub' = 'down') {
-    this.root.rotation.y = 0
-    this.head.rotation.set(0, 0, 0)
-    this.faceMaterial.map = face === 'sulky' ? (this.sulkyFace ??= faceTexture('sulky')) : this.faces[face]
-    this.shoulders.forEach((shoulder, i) => {
-      const s = i === 0 ? -1 : 1
-      // 만세: 팔을 양옆 위로 · 설거지: 두 팔을 앞으로 내밀어요
-      shoulder.rotation.set(arms === 'scrub' ? -1.1 : arms === 'up' ? -0.35 : 0, 0, arms === 'up' ? s * 1.95 : s * 0.08)
-    })
   }
 
   /** 바닥의 한 지점으로 걸어가요 */
@@ -536,10 +516,9 @@ function stripeTexture(repeat: number) {
  * 구의 UV는 가로 2 : 세로 1이고, 정면(+z)은 가로 1/4 지점 · 세로 가운데에 와요.
  * happy: 눈은 ^^ 모양, 입은 활짝 벌린 미소
  */
-function faceTexture(expression: 'normal' | 'happy' | 'sleep' | 'sulky' = 'normal') {
+function faceTexture(expression: 'normal' | 'happy' | 'sleep' = 'normal') {
   const happy = expression === 'happy'
   const sleep = expression === 'sleep'
-  const sulky = expression === 'sulky'
   const W = 1024
   const H = 512
   const canvas = document.createElement('canvas')
@@ -588,28 +567,6 @@ function faceTexture(expression: 'normal' | 'happy' | 'sleep' | 'sulky' = 'norma
       ctx.beginPath()
       ctx.moveTo(ex - 20, cy - 12)
       ctx.quadraticCurveTo(ex, cy - 24, ex + 20, cy - 12)
-      ctx.stroke()
-      continue
-    }
-
-    if (sulky) {
-      // 반쯤 감은 눈: 일자 눈꺼풀 아래로 반달 눈동자 + 살짝 찡그린 눈썹
-      ctx.fillStyle = '#3a2216'
-      ctx.beginPath()
-      ctx.arc(ex, ey + 4, 15, 0, Math.PI)
-      ctx.fill()
-      ctx.strokeStyle = '#3a2216'
-      ctx.lineCap = 'round'
-      ctx.lineWidth = 7
-      ctx.beginPath()
-      ctx.moveTo(ex - 26, ey + 4)
-      ctx.lineTo(ex + 26, ey + 4)
-      ctx.stroke()
-      ctx.strokeStyle = '#a8602c'
-      ctx.lineWidth = 5
-      ctx.beginPath()
-      ctx.moveTo(ex - s * 20, cy - 18)
-      ctx.lineTo(ex + s * 20, cy - 8)
       ctx.stroke()
       continue
     }
@@ -716,16 +673,6 @@ function faceTexture(expression: 'normal' | 'happy' | 'sleep' | 'sulky' = 'norma
     ctx.ellipse(cx, cy + 116, 16, 10, 0, 0, Math.PI * 2)
     ctx.fill()
     ctx.restore()
-  } else if (sulky) {
-    // 삐죽 물결 입
-    ctx.strokeStyle = '#c4524c'
-    ctx.lineWidth = 5
-    ctx.lineCap = 'round'
-    ctx.beginPath()
-    ctx.moveTo(cx - 20, cy + 100)
-    ctx.quadraticCurveTo(cx - 10, cy + 90, cx, cy + 100)
-    ctx.quadraticCurveTo(cx + 10, cy + 110, cx + 20, cy + 100)
-    ctx.stroke()
   } else if (sleep) {
     // 쌔근쌔근 살짝 벌린 작은 입
     ctx.fillStyle = '#c4524c'

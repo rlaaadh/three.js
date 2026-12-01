@@ -692,9 +692,9 @@
 .rm-win__girl {
   position: absolute;
   bottom: 4%;
-  left: 0;
+  left: -2%;
   z-index: 1;
-  width: 26%;
+  width: 32%;
 }
 
 .rm-win__tray {
@@ -904,12 +904,13 @@
   }
 }
 
-/* 3D 캐릭터 그림 (240 : 340, 발밑 그림자를 같이 깔아요) */
+/* 캐릭터 그림 (192 × 208 PNG, 발밑 그림자를 같이 깔아요) */
 .rm-girl {
   display: block;
   width: 100%;
-  aspect-ratio: 240 / 340;
-  background: radial-gradient(38% 3.2% at 50% 96.5%, rgba(140, 100, 60, 0.22), transparent) no-repeat;
+  aspect-ratio: 192 / 208;
+  object-fit: contain;
+  background: radial-gradient(34% 3.4% at 50% 95.5%, rgba(140, 100, 60, 0.22), transparent) no-repeat;
   pointer-events: none;
   user-select: none;
 }
