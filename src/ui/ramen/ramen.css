@@ -830,7 +830,8 @@
     margin: 0;
   }
 
-  .rm-intro__girl svg {
+  .rm-intro__girl svg,
+  .rm-intro__girl .rm-girl {
     height: 100%;
     width: auto;
   }
@@ -901,4 +902,14 @@
     flex: none;
     margin-top: 0;
   }
+}
+
+/* 3D 캐릭터 그림 (240 : 340, 발밑 그림자를 같이 깔아요) */
+.rm-girl {
+  display: block;
+  width: 100%;
+  aspect-ratio: 240 / 340;
+  background: radial-gradient(38% 3.2% at 50% 96.5%, rgba(140, 100, 60, 0.22), transparent) no-repeat;
+  pointer-events: none;
+  user-select: none;
 }

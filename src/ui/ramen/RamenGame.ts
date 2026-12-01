@@ -2,6 +2,7 @@ import './ramen.css'
 import type { Chiptune } from '../Chiptune'
 import { RetroWindow } from '../RetroWindow'
 import * as A from './art'
+import { girlPortrait, type GirlMood } from './portrait'
 import { NICKNAME_MAX, RANK_LIMIT, limitNickname, rankingEnabled, rememberNickname, savedNickname, submitMessage } from '../typing/ranking'
 import { celebrateChampion, championBefore, showChampionNote } from '../champion'
 import { RAMEN_BOARD, fetchRamenTop, ramenBetter, submitRamenScore, type RamenScore } from './ranking'
@@ -300,7 +301,7 @@ export class RamenGame {
     intro.innerHTML = `
       <div class="rm-intro__hero" aria-hidden="true">
         <div class="rm-bubble rm-intro__say">오늘 목표는 딱 만 원!<br /><b>꼬들꼬들</b>하게 끓여 볼까요?</div>
-        <div class="rm-intro__girl">${A.girl('smile')}</div>
+        <div class="rm-intro__girl">${girl('smile')}</div>
         <div class="rm-intro__pots">${potSvg({}, 'none')}${potSvg({ noodles: true, soup: true, onion: true, egg: true }, 'perfect')}</div>
       </div>
       <div class="rm-card rm-intro__card" role="dialog" aria-label="꼬들라면 게임 방법">
@@ -873,7 +874,7 @@ export class RamenGame {
             <p class="rm-sub">10,000원을 다 모았어요${isBest ? ' · <b>내 최고 기록!</b>' : ` · 내 최고 기록 ${minSec(best)}`}</p>
           </div>
           <div class="rm-win__stage" aria-hidden="true">
-            <div class="rm-win__girl">${A.girl('happy')}</div>
+            <div class="rm-win__girl">${girl('happy')}</div>
             <svg class="rm-win__tray" viewBox="0 0 640 460">
               <path d="M80 70 L560 70 L630 420 L10 420 Z" fill="#d9ad72" />
               <path d="M80 60 L560 60 L620 404 L20 404 Z" fill="url(#rm-wood)" />
@@ -1051,16 +1052,17 @@ function dishPile() {
   }).join('')
   const potAt = (x: number, y: number, s: number, rot: number) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">${A.potHandles('y')}${A.potBody('y')}${A.potRim('y')}</g>`
   const kettleAt = (x: number, y: number, s: number, rot: number, face: A.KettleFace = '') => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">${A.kettle(face)}</g>`
-  const girl = A.girl('sulky')
-    .replace(/^<svg[^>]*>/, '')
-    .replace(/<\/svg>$/, '')
+  // 설거지하는 캐릭터 + 고무장갑 · 수세미
+  const scrubber = `<ellipse cx="120" cy="330" rx="74" ry="9" fill="#bfe0ee" opacity="0.7" />
+    <image href="${girlPortrait('sulky')}" width="240" height="340" />
+    <rect x="96" y="226" width="54" height="30" rx="7" fill="#8fd16a" /><rect x="96" y="226" width="54" height="11" rx="6" fill="#ffe17a" />`
   return `<svg class="rm-dish" viewBox="0 0 1600 720" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
     ${floating}
     ${foam(26, 60, 1540, 470, 600, 50, 96)}
     ${potAt(300, 440, 0.52, -18)}${potAt(1180, 470, 0.5, 150)}${potAt(500, 520, 0.42, 12)}
     ${kettleAt(250, 330, 0.42, -12)}
     ${kettleAt(1330, 330, 0.5, 6, 'frown')}
-    <svg x="630" y="130" width="340" height="482" viewBox="0 0 240 340"><g class="rm-scrub">${girl}</g></svg>
+    <svg x="630" y="130" width="340" height="482" viewBox="0 0 240 340"><g class="rm-scrub">${scrubber}</g></svg>
     ${foam(34, 20, 1580, 615, 730, 60, 112)}
     ${potAt(170, 640, 0.55, 14)}${potAt(1040, 660, 0.52, -16)}${potAt(1460, 620, 0.5, 20)}${potAt(640, 690, 0.46, -170)}
     ${foam(18, 0, 1600, 670, 760, 50, 90)}
@@ -1069,4 +1071,9 @@ function dishPile() {
 
 function escapeHtml(text: string) {
   return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
+}
+
+/** 방에서 걷는 3D 캐릭터를 찍은 그림 (portrait.ts) */
+function girl(mood: GirlMood) {
+  return `<img class="rm-girl" src="${girlPortrait(mood)}" alt="" draggable="false" />`
 }
