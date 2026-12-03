@@ -136,6 +136,11 @@ function doneness(s: Slot): A.Doneness {
   return 'burnt'
 }
 
+/** 다 익었지만 곧 탈 것 같은 때 (연기가 피어올라요) */
+function smoky(s: Slot) {
+  return doneness(s) === 'cooked' && s.t >= COOK_TIME[s.food] + BURN_TIME - SMOKE_TIME
+}
+
 function foodArt(food: Food, st: A.Doneness, w: number, sauce = false) {
   if (food === 'bread') return A.bread(st, w, sauce)
   if (food === 'ham') return A.ham(st, w)
@@ -188,6 +193,7 @@ export class ToastGame {
     this.win = new RetroWindow(music, '길거리 토스트.app', '토스트 만들기 게임')
     this.win.onClose = () => {
       this.stopTimers()
+      this.music.setSizzle(0)
       this.resizeObserver?.disconnect()
       this.onClose?.()
     }
@@ -212,6 +218,9 @@ export class ToastGame {
     if (!this.win.isOpen || this.phase !== 'playing') return
     this.elapsed += dt
     for (const s of this.slots) if (s) this.stepSlot(s, dt)
+    // 지글지글: 불판 위 재료가 많을수록 크게 (탄 건 빼고)
+    const frying = this.slots.filter((s) => s && doneness(s) !== 'burnt').length
+    this.music.setSizzle(frying ? 0.35 + frying * 0.11 : 0)
     this.renderSlots()
     this.renderHud()
     // 가끔 눈을 깜빡여요
@@ -226,6 +235,7 @@ export class ToastGame {
 
   private reset() {
     this.stopTimers()
+    this.music.setSizzle(0)
     this.view = 'griddle'
     this.slots = Array.from({ length: 6 }, () => null)
     this.slotKeys = Array.from({ length: 6 }, () => '')
@@ -296,12 +306,15 @@ export class ToastGame {
 
   private stepSlot(s: Slot, dt: number) {
     const before = doneness(s)
+    const wasSmoky = smoky(s)
     s.t += dt * s.speed
     const after = doneness(s)
+    // 타기 직전 연기가 나기 시작하면 치지직
+    if (!wasSmoky && smoky(s)) this.music.sfx('smoke')
     if (after === before) return
     if (after === 'cooked') this.music.sfx('tick')
     else if (after === 'burnt') {
-      this.music.sfx('miss')
+      this.music.sfx('burn')
       this.say('앗, 탔어… 밖으로 휙!', 'sad', 1.6)
     }
   }
@@ -316,7 +329,7 @@ export class ToastGame {
       return
     }
     this.slots[i] = { food, t: 0, speed: 0.9 + Math.random() * 0.25, sauce: false }
-    this.music.sfx('squish')
+    this.music.sfx('sear')
     this.onWork?.()
     this.renderSlots()
   }
@@ -329,7 +342,7 @@ export class ToastGame {
       return
     }
     this.slots[i]!.sauce = true
-    this.music.sfx('drip')
+    this.music.sfx('squirt')
     this.onWork?.()
     this.renderSlots()
   }
@@ -351,7 +364,7 @@ export class ToastGame {
 
     if (part === 'sauce') {
       w.sauce = true
-      this.music.sfx('drip')
+      this.music.sfx('squirt')
     } else {
       w[part] = true
       if (part === 'bread') w.sauce = !!from?.sauce
@@ -401,7 +414,9 @@ export class ToastGame {
     this.selling = true
     this.money += price
     this.toasts++
-    this.music.sfx('clear')
+    // 바스락 싸서 → 짤랑 돈 받기
+    this.music.sfx('paper')
+    window.setTimeout(() => this.music.sfx('coins'), 280)
     this.onGood?.()
     this.say(this.wrap.sauce ? '완성! 맛있겠다' : '앗, 소스를 깜빡했어', this.wrap.sauce ? 'joy' : 'sad', 1.3)
     this.renderWrap()
@@ -415,6 +430,7 @@ export class ToastGame {
     if (this.money >= GOAL) {
       this.phase = 'over'
       this.music.stop()
+      this.music.setSizzle(0)
       this.finishTimer = window.setTimeout(() => this.finish(true), 1100)
     }
   }
@@ -424,7 +440,7 @@ export class ToastGame {
     this.cut += CHOP_STEP
     if (this.cut > 72) this.cut = CHOP_STEP
     this.shredCount = Math.min(this.shredCount + 1, MAX_SHREDS)
-    this.music.sfx('tick')
+    this.music.sfx('chop')
     this.onWork?.()
     this.renderBoard()
     const knife = this.stage?.querySelector('.ts-knife')
@@ -609,11 +625,11 @@ export class ToastGame {
       let html = ''
       if (s) {
         const st = doneness(s)
-        const smoky = st === 'cooked' && s.t >= COOK_TIME[s.food] + BURN_TIME - SMOKE_TIME
-        key = [s.food, st, s.sauce, smoky].join()
+        const isSmoky = smoky(s)
+        key = [s.food, st, s.sauce, isSmoky].join()
         html = `<div class="ts-food ts-food--${s.food}">${foodArt(s.food, st, FOOD_W[s.food], s.sauce)}</div>${
           st === 'raw' ? `<div class="ts-fx">${A.sizzle()}</div>` : ''
-        }${smoky ? `<div class="ts-fx">${A.smoke(false)}</div>` : ''}${st === 'burnt' ? `<div class="ts-fx ts-fx--burnt">${A.smoke(true)}</div>` : ''}`
+        }${isSmoky ? `<div class="ts-fx">${A.smoke(false)}</div>` : ''}${st === 'burnt' ? `<div class="ts-fx ts-fx--burnt">${A.smoke(true)}</div>` : ''}`
       }
       el.classList.toggle('ts-src', !!s)
       el.classList.toggle('is-burnt', !!s && doneness(s) === 'burnt')
@@ -861,6 +877,7 @@ export class ToastGame {
     this.stopTimers()
     this.press = null
     this.music.stop()
+    this.music.setSizzle(0)
     this.music.sfx(cleared ? 'clear' : 'miss')
     if (cleared) this.showSuccess()
     else this.showFail()

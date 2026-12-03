@@ -88,6 +88,10 @@ export class Chiptune {
   private tempo = 132
   private song: Song = SONGS.play
   private noise: AudioBuffer | null = null
+  /** 지글지글 굽는 소리 (setSizzle) */
+  private sizzle: { src: AudioBufferSourceNode; gain: GainNode } | null = null
+  /** 효과음용 0.6초 잡음 */
+  private longNoise: AudioBuffer | null = null
   /** 배경음악으로 예약해 둔 음들 (멈출 때 바로 끊어요) */
   private readonly voices = new Set<AudioScheduledSourceNode>()
   private _muted = false
@@ -143,7 +147,7 @@ export class Chiptune {
     this.stopLoop()
   }
 
-  sfx(kind: 'hit' | 'miss' | 'clear' | 'open' | 'click' | 'scrub' | 'drip' | 'freeze' | 'jump' | 'ring' | 'buzz' | 'ding' | 'tick' | 'spin' | 'thud' | 'squish') {
+  sfx(kind: 'hit' | 'miss' | 'clear' | 'open' | 'click' | 'scrub' | 'drip' | 'freeze' | 'jump' | 'ring' | 'buzz' | 'ding' | 'tick' | 'spin' | 'thud' | 'squish' | 'sear' | 'squirt' | 'chop' | 'paper' | 'coins' | 'smoke' | 'burn') {
     const ctx = this.ensure()
     if (!ctx) return
     void ctx.resume()
@@ -211,11 +215,86 @@ export class Chiptune {
         this.tone(t, 980, 0.08, 'sine', 0.06, 320)
         this.tone(t + 0.07, 210, 0.1, 'sine', 0.13, 130)
         break
+      case 'sear':
+        // 치익: 불판에 재료를 올리면 (밝은 잡음이 확 일었다 잦아들어요)
+        this.noiseBurst(t, 0.45, 'bandpass', 4200, 0.18, 3000, 0.8)
+        this.noiseBurst(t, 0.12, 'highpass', 6000, 0.08)
+        break
+      case 'squirt': {
+        // 쭈욱 뿌직: 소스 통을 짜면 (눅눅한 잡음이 미끄러지고 뽁뽁 거품)
+        this.noiseBurst(t, 0.32, 'bandpass', 700, 0.22, 1500, 3)
+        ;[0.05, 0.14, 0.24].forEach((d, i) => this.tone(t + d, 210 - i * 30, 0.06, 'sine', 0.1, 120))
+        break
+      }
+      case 'chop':
+        // 탁: 칼이 도마에 닿는 나무 소리
+        this.tone(t, 190 + Math.random() * 30, 0.07, 'sine', 0.16, 110)
+        this.noiseBurst(t, 0.04, 'highpass', 2500, 0.09)
+        break
+      case 'paper':
+        // 바스락: 종이로 싸는 소리
+        for (let i = 0; i < 5; i++) this.noiseBurst(t + i * 0.055 + Math.random() * 0.02, 0.05, 'highpass', 3000 + Math.random() * 2000, 0.06)
+        break
+      case 'coins':
+        // 짤랑: 돈 받는 소리
+        ;[2093, 2637, 3136].forEach((f, i) => this.tone(t + 0.05 + i * 0.06, f, 0.16, 'triangle', 0.06))
+        this.noiseBurst(t + 0.05, 0.08, 'highpass', 8000, 0.04)
+        break
+      case 'smoke':
+        // 치지직: 너무 오래 구우면 타기 직전 (낮게 지글거려요)
+        for (let i = 0; i < 6; i++) this.noiseBurst(t + i * 0.07, 0.06, 'bandpass', 1800 + Math.random() * 800, 0.08)
+        break
+      case 'burn':
+        // 푸시시: 까맣게 타 버렸을 때
+        this.noiseBurst(t, 0.6, 'lowpass', 1800, 0.12, 300)
+        this.tone(t, 300, 0.3, 'triangle', 0.1, 140)
+        break
       case 'click':
         // 버튼을 누르면 톡: 짧게 튀어 오르는 소리
         this.tone(t, 620, 0.06, 'sine', 0.12, 980)
         this.tone(t, 1240, 0.04, 'triangle', 0.03)
         break
+    }
+  }
+
+  /**
+   * 지글지글: 불판 위에서 계속 나는 굽는 소리. amount(0 ~ 1)만큼 크게, 0이면 꺼져요
+   * (배경음악과 따로 돌고, 소리 끄기 버튼은 같이 따라요)
+   */
+  setSizzle(amount: number) {
+    const ctx = amount > 0 ? this.ensure() : this.ctx
+    if (!ctx) return
+    if (amount > 0 && !this.sizzle) {
+      void ctx.resume()
+      const len = ctx.sampleRate * 2
+      const buffer = ctx.createBuffer(1, len, ctx.sampleRate)
+      const data = buffer.getChannelData(0)
+      // 잔잔한 잡음 + 가끔 톡톡 튀는 기름 방울
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * 0.5 + (Math.random() < 0.0009 ? (Math.random() * 2 - 1) * 4 : 0)
+      const src = ctx.createBufferSource()
+      src.buffer = buffer
+      src.loop = true
+      const filter = ctx.createBiquadFilter()
+      filter.type = 'bandpass'
+      filter.frequency.value = 5200
+      filter.Q.value = 0.6
+      const gain = ctx.createGain()
+      gain.gain.value = 0
+      src.connect(filter).connect(gain).connect(this.master!)
+      src.start()
+      this.sizzle = { src, gain }
+    }
+    if (!this.sizzle) return
+    const target = Math.min(Math.max(amount, 0), 1) * 0.11
+    this.sizzle.gain.gain.setTargetAtTime(target, ctx.currentTime, 0.12)
+    if (amount <= 0) {
+      const { src } = this.sizzle
+      this.sizzle = null
+      try {
+        src.stop(ctx.currentTime + 0.6)
+      } catch {
+        // 이미 멈춤
+      }
     }
   }
 
@@ -340,6 +419,30 @@ export class Chiptune {
     lfo.start(at)
     osc.stop(at + 0.7)
     lfo.stop(at + 0.7)
+  }
+
+  /** 잡음 한 번 (치익 · 바스락 · 탁): 필터 주파수를 endFreq로 미끄러뜨릴 수 있어요 */
+  private noiseBurst(at: number, length: number, type: BiquadFilterType, f: number, volume: number, endFreq?: number, q = 1) {
+    const ctx = this.ctx!
+    if (!this.longNoise) {
+      this.longNoise = ctx.createBuffer(1, ctx.sampleRate * 0.7, ctx.sampleRate)
+      const data = this.longNoise.getChannelData(0)
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    }
+    const src = ctx.createBufferSource()
+    src.buffer = this.longNoise
+    const filter = ctx.createBiquadFilter()
+    filter.type = type
+    filter.frequency.setValueAtTime(f, at)
+    if (endFreq) filter.frequency.exponentialRampToValueAtTime(endFreq, at + length)
+    filter.Q.value = q
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.0001, at)
+    gain.gain.exponentialRampToValueAtTime(volume, at + 0.01)
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length)
+    src.connect(filter).connect(gain).connect(this.master!)
+    src.start(at)
+    src.stop(at + length + 0.02)
   }
 
   private hat(at: number) {
