@@ -463,6 +463,117 @@
   }
 }
 
+/* ---------- 주문서 (벽에 꽂힌 종이, 빼 달란 건 빨간 ✕ + 줄 긋기) ---------- */
+.ts-order {
+  z-index: 2;
+  padding: 14px 10px 8px;
+  border-radius: 6px 6px 10px 10px;
+  background: repeating-linear-gradient(0deg, #fffdf6 0 23px, #f6ead2 23px 24px);
+  box-shadow: 0 6px 14px rgba(150, 110, 60, 0.2);
+  pointer-events: none;
+  rotate: -2deg;
+}
+
+.ts-order__pin {
+  left: 50%;
+  top: -7px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border-radius: 50%;
+  background: #f2785e;
+  box-shadow: inset -3px -3px 0 rgba(0, 0, 0, 0.12);
+}
+
+.ts-order__title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  line-height: 1;
+  text-align: center;
+  color: #8a6f5c;
+}
+
+.ts-order__title b {
+  color: var(--win-point);
+  font-weight: 400;
+}
+
+.ts-order__list {
+  display: grid;
+  gap: 4px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ts-order__list li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  font-size: 14px;
+  color: #6b5242;
+  white-space: nowrap;
+}
+
+.ts-order__ico {
+  display: flex;
+  justify-content: center;
+  width: 24px;
+  flex: none;
+}
+
+.ts-order__list li.is-skip {
+  color: #e8584a;
+}
+
+.ts-order__list li.is-skip .ts-order__ico {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.ts-order__list li.is-skip .ts-order__name {
+  text-decoration: line-through 2px;
+  opacity: 0.75;
+}
+
+.ts-order.is-new {
+  animation: ts-order-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+@keyframes ts-order-in {
+  from {
+    opacity: 0;
+    transform: translateY(-24px) rotate(-6deg);
+  }
+}
+
+.ts-order.is-done {
+  animation: ts-order-out 0.6s ease 0.25s both;
+}
+
+.ts-order.is-angry {
+  animation: ts-no 0.45s ease, ts-order-out 0.5s ease 0.4s both;
+  box-shadow: 0 0 0 3px #f2a093, 0 6px 14px rgba(150, 110, 60, 0.2);
+}
+
+@keyframes ts-order-out {
+  to {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+
+.ts-float.is-bad {
+  font-size: 26px;
+  color: #e8584a;
+}
+
+.ts-wrap.is-lifted .ts-wrap__items {
+  opacity: 0.3;
+}
+
 /* ---------- 쓰레기통 (재료를 끌어오면 뚜껑이 열려요) ---------- */
 .ts-trash {
   pointer-events: none;

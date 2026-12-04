@@ -14,6 +14,8 @@ const GOAL = 3000
 const PRICE = 1000
 /** 소스를 깜빡하면 */
 const PRICE_NO_SAUCE = 700
+/** 주문이랑 다르게 만들면 (빼 달란 걸 넣으면) 손님이 그냥 가요 */
+const PRICE_WRONG = 0
 /** 불판에 올린 뒤 익기까지(초) */
 const COOK_TIME: Record<Food, number> = { bread: 4, ham: 3, egg: 3.5 }
 /** 다 익은 뒤 타기까지(초) */
@@ -33,8 +35,10 @@ type Food = 'bread' | 'ham' | 'egg'
 type View = 'griddle' | 'board'
 type ShelfKey = Food | 'sauce' | 'cabbage' | 'pickle'
 /** 집어 드는 것: 선반 재료 · 소스 · 피클 · 도마(채 썬 양배추) · 불판 칸(번호) */
-type Source = Food | 'sauce' | 'pickle' | 'board' | number
+type Source = Food | 'sauce' | 'pickle' | 'board' | 'wrap' | number
 type WrapPart = 'bread' | 'ham' | 'egg' | 'cabbage' | 'pickle'
+/** 손님이 빼 달라고 할 수 있는 것 (빵은 언제나 들어가요) */
+type Extra = Exclude<WrapPart, 'bread'> | 'sauce'
 
 interface Slot {
   food: Food
@@ -42,6 +46,12 @@ interface Slot {
   t: number
   speed: number
   sauce: boolean
+}
+
+/** 손님 주문: skip에 있는 건 빼 달래요 */
+interface Order {
+  no: number
+  skip: Extra[]
 }
 
 interface Wrap {
@@ -67,6 +77,8 @@ interface Layout {
   /** 작게 줄어든 불판 · 도마 자리 (왼쪽 위, 배율) */
   mini: [number, number, number]
   wrap: [number, number]
+  /** 주문서 (왼쪽 위, 너비, 높이, 한 줄에 몇 칸) */
+  order: [number, number, number, number, number]
   /** 쓰레기통 (왼쪽 위) */
   trash: [number, number]
   bear: [number, number, number]
@@ -94,6 +106,7 @@ const LANDSCAPE: Layout = {
   G: [252, 264],
   mini: [18, 278, 214 / GW],
   wrap: [864, 300],
+  order: [866, 116, 188, 146, 2],
   trash: [918, 530],
   bear: [24, 488, 122],
   say: [128, 500],
@@ -110,6 +123,7 @@ const PORTRAIT: Layout = {
   G: [47, 320],
   mini: [24, 740, 300 / GW],
   wrap: [444, 746],
+  order: [330, 742, 108, 196, 1],
   trash: [532, 972],
   bear: [340, 944, 100],
   say: [24, 980],
@@ -157,11 +171,40 @@ function foodArt(food: Food, st: A.Doneness, w: number, sauce = false) {
 
 const emptyWrap = (): Wrap => ({ bread: false, sauce: false, ham: false, egg: false, cabbage: false, pickle: false })
 
+/** 주문서에 적는 순서 */
+const ORDER_ROWS: (WrapPart | 'sauce')[] = ['bread', 'sauce', 'ham', 'egg', 'cabbage', 'pickle']
+const ORDER_ICON: Record<WrapPart | 'sauce', () => string> = {
+  bread: () => A.bread('cooked', 22),
+  sauce: () => A.bottle(12),
+  ham: () => A.ham('cooked', 24),
+  egg: () => A.egg('cooked', 22),
+  cabbage: () => A.cabbage(22),
+  pickle: () => A.pickle(18),
+}
+
+/** 새 손님 주문: 첫 손님은 다 넣어 달래요, 그다음부터는 한두 가지를 빼 달라기도 해요 (피클 · 양배추 · 소스가 더 자주) */
+function makeOrder(no: number): Order {
+  if (no === 1) return { no, skip: [] }
+  const r = Math.random()
+  const count = r < 0.3 ? 0 : r < 0.8 ? 1 : 2
+  const pool: Extra[] = ['pickle', 'pickle', 'cabbage', 'cabbage', 'sauce', 'sauce', 'ham', 'egg']
+  const skip: Extra[] = []
+  while (skip.length < count) {
+    const pick = pool[Math.floor(Math.random() * pool.length)]
+    if (skip.includes(pick)) continue
+    // 햄 · 계란을 둘 다 빼면 너무 심심하니까 하나만
+    if ((pick === 'ham' && skip.includes('egg')) || (pick === 'egg' && skip.includes('ham'))) continue
+    skip.push(pick)
+  }
+  return { no, skip }
+}
+
 /**
  * 가스레인지에서 여는 토스트 만들기 게임 (길거리 토스트.app).
  * 식빵 · 햄 · 계란을 끌어다 불판(6칸)에 올려 굽고, 노릇한 빵엔 소스를 쭉.
  * 도마를 누르면 도마가 가운데로 커지고 양배추를 톡톡 썰어요 (불판을 누르면 다시 불판이 가운데로).
- * 포장지에 빵 → 햄 · 계란 · 양배추 · 피클을 모으면 토스트 완성, 한 개 1,000원.
+ * 손님 주문서를 보고 포장지에 빵 → 햄 · 계란 · 양배추 · 피클을 모으면 토스트 완성, 한 개 1,000원.
+ * 손님이 빼 달란 걸 넣으면 돈을 못 받고 손님이 가요 (잘못 만든 건 포장지째 쓰레기통에).
  * 1분 안에 3,000원을 모으면 성공 (걸린 시간으로 랭킹), 너무 오래 두면 까맣게 타요.
  * 탄 재료나 잘못 올린 재료 · 남는 양배추는 쓰레기통에 끌어다 버려요.
  */
@@ -178,6 +221,7 @@ export class ToastGame {
   private slots: (Slot | null)[] = []
   private slotKeys: string[] = []
   private wrap: Wrap = emptyWrap()
+  private order: Order = makeOrder(1)
   private selling = false
   private cut = 0
   private shredCount = 0
@@ -249,6 +293,7 @@ export class ToastGame {
     this.slots = Array.from({ length: 6 }, () => null)
     this.slotKeys = Array.from({ length: 6 }, () => '')
     this.wrap = emptyWrap()
+    this.order = makeOrder(1)
     this.selling = false
     this.cut = 0
     this.shredCount = 0
@@ -286,9 +331,9 @@ export class ToastGame {
           <li><span>1</span>식빵 · 햄 · 계란을 끌어다 불판에 올려요</li>
           <li><span>2</span>노릇해진 빵에 소스를 끌어다 쭉</li>
           <li><span>3</span>도마를 누르고 양배추를 톡톡 썰어요</li>
-          <li><span>4</span>포장지에 빵부터 놓고 재료를 다 모으면 완성!</li>
+          <li><span>4</span>주문서를 보고 포장지에 빵부터, 주문대로 모으면 완성!</li>
         </ol>
-        <p class="ts-warn">너무 오래 두면 까맣게 타요 · 탄 재료는 쓰레기통에 휙</p>
+        <p class="ts-warn">빼 달란 걸 넣으면 손님이 그냥 가요 · 잘못 만든 건 포장지째 쓰레기통에 휙</p>
         <div class="ts-buttons">
           <button type="button" class="tbutton tbutton--main" data-action="start">시작하기</button>
           ${rankingEnabled() ? '<button type="button" class="tbutton" data-action="ranking">🏆 랭킹 보기</button>' : ''}
@@ -385,7 +430,9 @@ export class ToastGame {
     }
     this.onWork?.()
     this.renderWrap()
-    if (w.bread && w.ham && w.egg && w.cabbage && w.pickle) this.sell()
+    // 주문서에 있는 재료(소스 빼고)가 다 모이면 완성
+    const parts: Exclude<WrapPart, 'bread'>[] = ['ham', 'egg', 'cabbage', 'pickle']
+    if (w.bread && parts.every((p) => w[p] || this.order.skip.includes(p))) this.sell()
     return true
   }
 
@@ -426,6 +473,10 @@ export class ToastGame {
     } else if (src === 'board') {
       this.shredCount = 0
       this.renderBoard()
+    } else if (src === 'wrap') {
+      if (this.selling) return
+      this.wrap = emptyWrap()
+      this.renderWrap()
     }
     this.music.sfx('thud')
     const bin = this.stage?.querySelector<HTMLElement>('.ts-trash')
@@ -437,22 +488,40 @@ export class ToastGame {
 
   /** 토스트 완성: 종이에 싸서 팔아요 */
   private sell() {
-    const price = this.wrap.sauce ? PRICE : PRICE_NO_SAUCE
+    const w = this.wrap
+    const skip = this.order.skip
+    const wrong = skip.some((p) => w[p])
+    const noSauce = !w.sauce && !skip.includes('sauce')
+    const price = wrong ? PRICE_WRONG : noSauce ? PRICE_NO_SAUCE : PRICE
     this.selling = true
-    this.money += price
-    this.toasts++
-    // 바스락 싸서 → 짤랑 돈 받기
-    this.music.sfx('paper')
-    window.setTimeout(() => this.music.sfx('coins'), 280)
-    this.onGood?.()
-    this.say(this.wrap.sauce ? '완성! 맛있겠다' : '앗, 소스를 깜빡했어', this.wrap.sauce ? 'joy' : 'sad', 1.3)
+    if (wrong) {
+      // 빼 달란 걸 넣었어요: 손님이 그냥 가 버려요
+      this.music.sfx('buzz')
+      this.say('주문이랑 달라… 손님이 가 버렸어', 'sad', 1.6)
+      this.floatText('주문이랑 달라요!', true)
+      this.stage?.querySelector('.ts-order')?.classList.add('is-angry')
+    } else {
+      this.money += price
+      this.toasts++
+      // 바스락 싸서 → 짤랑 돈 받기
+      this.music.sfx('paper')
+      window.setTimeout(() => this.music.sfx('coins'), 280)
+      this.onGood?.()
+      this.say(noSauce ? '앗, 소스를 깜빡했어' : '완성! 맛있겠다', noSauce ? 'sad' : 'joy', 1.3)
+      this.floatText(`+${won(price)}`)
+      this.stage?.querySelector('.ts-order')?.classList.add('is-done')
+    }
     this.renderWrap()
-    this.floatText(`+${won(price)}`)
     this.renderHud()
     this.sellTimer = window.setTimeout(() => {
       this.selling = false
       this.wrap = emptyWrap()
       this.renderWrap()
+      // 다음 손님
+      if (this.phase === 'playing') {
+        this.order = makeOrder(this.order.no + 1)
+        this.renderOrder()
+      }
     }, 900)
     if (this.money >= GOAL) {
       this.phase = 'over'
@@ -525,10 +594,10 @@ export class ToastGame {
     el.classList.add('is-no')
   }
 
-  private floatText(text: string) {
+  private floatText(text: string, bad = false) {
     const [x, y] = this.layout.wrap
     const el = document.createElement('span')
-    el.className = 'ts-float'
+    el.className = bad ? 'ts-float is-bad' : 'ts-float'
     el.textContent = text
     el.style.left = `${x + WRAP_W / 2}px`
     el.style.top = `${y - 20}px`
@@ -604,6 +673,7 @@ export class ToastGame {
         <div class="ts-lab ts-small-label" style="left:${mx}px;width:${GW * k}px;top:${my + GH * k + 6}px">${this.view === 'board' ? '불판' : '도마'}</div>
         <div class="ts-wrap" style="left:${wx}px;top:${wy}px;width:${WRAP_W}px;height:${WRAP_H}px"><i class="ts-wrap__paper"></i><i class="ts-wrap__lines"></i><div class="ts-wrap__items"></div></div>
         <div class="ts-lab" style="left:${wx}px;width:${WRAP_W}px;top:${wy + WRAP_H + 6}px">포장지</div>
+        <div class="ts-order" style="left:${L.order[0]}px;top:${L.order[1]}px;width:${L.order[2]}px;height:${L.order[3]}px"></div>
         <div class="ts-trash" style="left:${tx}px;top:${ty}px;width:${TRASH_W}px;height:${TRASH_H}px" aria-label="쓰레기통">${A.trashCan(TRASH_W)}</div>
         <div class="ts-lab" style="left:${tx - 10}px;width:${TRASH_W + 20}px;top:${ty + TRASH_H + 2}px">쓰레기통</div>
         <div class="ts-bear" style="left:${L.bear[0]}px;top:${L.bear[1]}px;width:${L.bear[2]}px">${A.bear(this.bearMood)}</div>
@@ -617,6 +687,7 @@ export class ToastGame {
     this.renderSlots()
     this.renderBoard()
     this.renderWrap()
+    this.renderOrder()
     this.renderHud()
   }
 
@@ -679,10 +750,31 @@ export class ToastGame {
     board.classList.toggle('has-shreds', this.shredCount > 0)
   }
 
+  /** 주문서: 넣을 건 그림 + 이름, 빼 달란 건 빨간 ✕ + 줄 긋기 */
+  private renderOrder() {
+    const el = this.stage?.querySelector<HTMLElement>('.ts-order')
+    if (!el) return
+    const { no, skip } = this.order
+    el.classList.remove('is-done', 'is-angry', 'is-new')
+    void el.offsetWidth
+    el.classList.add('is-new')
+    el.innerHTML = `<i class="ts-order__pin"></i><p class="ts-order__title">주문 <b>#${no}</b></p><ul class="ts-order__list" style="grid-template-columns:repeat(${this.layout.order[4]}, 1fr)">${ORDER_ROWS.map((part) => {
+      const out = part !== 'bread' && skip.includes(part)
+      return `<li class="${out ? 'is-skip' : ''}"><span class="ts-order__ico">${out ? '✕' : ORDER_ICON[part]()}</span><span class="ts-order__name">${SHELF_NAME[part]}</span></li>`
+    }).join('')}</ul>`
+    el.setAttribute('aria-label', `주문 ${no}번: ${skip.length ? `${skip.map((p) => SHELF_NAME[p]).join(' · ')} 빼고` : '다 넣어서'}`)
+  }
+
   private renderWrap() {
-    const box = this.stage?.querySelector('.ts-wrap__items')
-    if (!box) return
+    const wrapEl = this.stage?.querySelector<HTMLElement>('.ts-wrap')
+    const box = wrapEl?.querySelector('.ts-wrap__items')
+    if (!wrapEl || !box) return
     const w = this.wrap
+    // 뭔가 올라가 있으면 포장지째 끌어서 쓰레기통에 버릴 수 있어요
+    const grabbable = !this.selling && Object.values(w).some(Boolean)
+    wrapEl.classList.toggle('ts-src', grabbable)
+    if (grabbable) wrapEl.dataset.src = 'wrap'
+    else delete wrapEl.dataset.src
     if (this.selling) {
       box.innerHTML = `<div class="ts-wrapped">${A.wrappedToast(118)}</div>`
       return
@@ -842,6 +934,7 @@ export class ToastGame {
       this.toTrash(src)
       return
     }
+    if (src === 'wrap') return
     const toWrap = this.inWrap(x, y)
     if (typeof src === 'number') {
       if (toWrap) this.slotToWrap(src)
@@ -874,7 +967,7 @@ export class ToastGame {
     let trash = false
     if (src !== null) {
       if (this.inTrash(x, y)) trash = true
-      else if (this.inWrap(x, y)) wrap = true
+      else if (this.inWrap(x, y)) wrap = src !== 'wrap'
       else if (this.nearGriddle(x, y)) {
         if (src === 'bread' || src === 'ham' || src === 'egg') cell = this.nearestSlot(x, y, (s) => s === null)
         else if (src === 'sauce') cell = this.nearestSlot(x, y, (s) => !!s && s.food === 'bread' && !s.sauce && doneness(s) !== 'burnt')
@@ -896,6 +989,10 @@ export class ToastGame {
     } else if (src === 'sauce') art = `<div class="ts-ghost__bottle">${A.bottle(60)}</div>`
     else if (src === 'pickle') art = A.pickle(40)
     else if (src === 'board') art = A.shreds(140, Math.max(10, Math.min(this.shredCount, PORTION) * 8), 7)
+    else if (src === 'wrap') {
+      art = this.wrap.bread ? A.bread('cooked', 120, this.wrap.sauce) : A.pickle(40)
+      this.stage?.querySelector('.ts-wrap')?.classList.add('is-lifted')
+    }
     else art = foodArt(src, 'raw', FOOD_W[src])
     ghost.innerHTML = `<div class="ts-ghost__item">${art}</div>`
   }
