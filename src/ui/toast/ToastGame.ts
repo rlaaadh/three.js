@@ -20,6 +20,8 @@ const COOK_TIME: Record<Food, number> = { bread: 4, ham: 3, egg: 3.5 }
 const BURN_TIME = 6
 /** 타기 직전 연기가 피어오르는 시간(초) */
 const SMOKE_TIME = 2
+/** 다 익은 재료를 톡 눌러 뒤집으면 구운 시간이 이만큼 줄어요(초). 계속 뒤집어 줘야 안 타요 (노릇한 것보다 덜 익지는 않아요) */
+const FLIP_BACK = 1
 /** 양배추 한 번에 넣는 양 (톡톡 썬 횟수) */
 const PORTION = 3
 /** 도마에 모아 둘 수 있는 최대 양 */
@@ -45,8 +47,6 @@ interface Slot {
   t: number
   speed: number
   sauce: boolean
-  /** 톡 눌러 뒤집었으면 다 익은 뒤에도 안 타요 (미리 구워 두기) */
-  flipped: boolean
 }
 
 /** 손님 주문: skip에 있는 건 빼 달래요 */
@@ -202,7 +202,7 @@ function makeOrder(no: number): Order {
 
 /**
  * 가스레인지에서 여는 토스트 만들기 게임 (길거리 토스트.app).
- * 식빵 · 햄 · 계란을 끌어다 불판(6칸)에 올려 굽고, 노릇한 빵엔 소스를 쭉. 굽는 중에 톡 누르면 뒤집혀서 안 타요 (미리 구워 두기).
+ * 식빵 · 햄 · 계란을 끌어다 불판(6칸)에 올려 굽고, 노릇한 빵엔 소스를 쭉. 다 익은 재료를 톡 누르면 뒤집혀서 구운 시간이 1초 줄어요 (자주 뒤집어 주면 덜 타요).
  * 도마를 누르면 도마가 가운데로 커지고 양배추를 톡톡 썰어요 (불판을 누르면 다시 불판이 가운데로).
  * 손님 주문서를 보고 포장지에 빵 → 햄 · 계란 · 양배추 · 피클을 모으면 토스트 완성, 한 개 1,000원.
  * 손님이 빼 달란 걸 넣으면 돈을 못 받고 손님이 가요 (잘못 만든 건 포장지째 쓰레기통에).
@@ -338,7 +338,7 @@ export class ToastGame {
           <li><span>3</span>도마를 누르고 양배추를 톡톡 썰어요</li>
           <li><span>4</span>주문서를 보고 포장지에 빵부터, 주문대로 모으면 완성!</li>
         </ol>
-        <p class="ts-tip">굽는 중에 톡 누르면 뒤집혀서 안 타요 · 미리 구워 두기!</p>
+        <p class="ts-tip">익은 재료를 톡 누르면 뒤집혀서 ${FLIP_BACK}초 덜 타요 · 자주 뒤집어 주기!</p>
         <p class="ts-warn">빼 달란 걸 넣으면 손님이 그냥 가요 · 잘못 만든 건 포장지째 쓰레기통에 휙</p>
         <div class="ts-buttons">
           <button type="button" class="tbutton tbutton--main" data-action="start">시작하기</button>
@@ -367,9 +367,7 @@ export class ToastGame {
   private stepSlot(s: Slot, dt: number) {
     const before = doneness(s)
     const wasSmoky = smoky(s)
-    // 뒤집은 건 다 익을 때까지만 굽고, 그다음엔 노릇한 그대로 (안 타요)
-    if (s.flipped && before !== 'raw') return
-    s.t = s.flipped ? Math.min(s.t + dt * s.speed, COOK_TIME[s.food]) : s.t + dt * s.speed
+    s.t += dt * s.speed
     const after = doneness(s)
     // 타기 직전 연기가 나기 시작하면 치지직
     if (!wasSmoky && smoky(s)) this.music.sfx('smoke')
@@ -390,7 +388,7 @@ export class ToastGame {
       this.no(this.stage?.querySelector('.ts-griddle'))
       return
     }
-    this.slots[i] = { food, t: 0, speed: 0.9 + Math.random() * 0.25, sauce: false, flipped: false }
+    this.slots[i] = { food, t: 0, speed: 0.9 + Math.random() * 0.25, sauce: false }
     this.music.sfx('sear')
     this.onWork?.()
     this.renderSlots()
@@ -468,18 +466,22 @@ export class ToastGame {
     }
   }
 
-  /** 굽고 있는 재료를 톡: 뒤집어서 다 익은 뒤에도 안 타게 (미리 구워 둘 수 있어요) */
+  /**
+   * 굽고 있는 재료를 톡: 휙 뒤집어요. 다 익은 재료는 구운 시간이 FLIP_BACK초 줄어서 그만큼 늦게 타요
+   * (계속 뒤집어 줘야 해요, 노릇한 것보다 덜 익지는 않아요). 아직 날것이면 뒤집기만 해요
+   */
   private flip(i: number) {
     const s = this.slots[i]
-    if (!s || s.flipped) return
-    s.flipped = true
-    // 연기가 나던 것도 뒤집으면 노릇한 면이 위로: 연기가 걷혀요
-    if (doneness(s) === 'cooked') s.t = COOK_TIME[s.food]
+    if (!s) return
+    if (doneness(s) === 'cooked') s.t = Math.max(COOK_TIME[s.food], s.t - FLIP_BACK)
     this.music.sfx('jump')
     this.onWork?.()
     this.renderSlots()
-    const food = this.slotEl(i)?.querySelector('.ts-food')
-    food?.classList.add('is-flip')
+    const food = this.slotEl(i)?.querySelector<HTMLElement>('.ts-food')
+    if (!food) return
+    food.classList.remove('is-flip')
+    void food.offsetWidth
+    food.classList.add('is-flip')
   }
 
   private discard(i: number) {
@@ -751,16 +753,13 @@ export class ToastGame {
       if (s) {
         const st = doneness(s)
         const isSmoky = smoky(s)
-        key = [s.food, st, s.sauce, isSmoky, s.flipped].join()
+        key = [s.food, st, s.sauce, isSmoky].join()
         html = `<div class="ts-food ts-food--${s.food}">${foodArt(s.food, st, FOOD_W[s.food], s.sauce)}</div>${
           st === 'raw' ? `<div class="ts-fx">${A.sizzle()}</div>` : ''
-        }${isSmoky ? `<div class="ts-fx">${A.smoke(false)}</div>` : ''}${st === 'burnt' ? `<div class="ts-fx ts-fx--burnt">${A.smoke(true)}</div>` : ''}${
-          s.flipped ? '<span class="ts-keep">안 타요</span>' : ''
-        }`
+        }${isSmoky ? `<div class="ts-fx">${A.smoke(false)}</div>` : ''}${st === 'burnt' ? `<div class="ts-fx ts-fx--burnt">${A.smoke(true)}</div>` : ''}`
       }
       el.classList.toggle('ts-src', !!s)
       el.classList.toggle('is-burnt', !!s && doneness(s) === 'burnt')
-      el.classList.toggle('is-flipped', !!s?.flipped)
       if (s) el.dataset.src = String(i)
       else delete el.dataset.src
       if (key === this.slotKeys[i]) return
