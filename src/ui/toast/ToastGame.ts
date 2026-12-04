@@ -10,10 +10,8 @@ import { TOAST_BOARD, fetchToastTop, submitToastScore, toastBetter, type ToastSc
 const TIME_LIMIT = 60
 /** 성공으로 치는 돈: 1분이 끝날 때 이만큼 넘게 모았으면 성공 (바꾸려면 이 숫자만 고치면 돼요) */
 const GOAL = 5000
-/** 토스트 한 개 값 (소스까지 다 바르면) */
+/** 토스트 한 개 값 */
 const PRICE = 1000
-/** 소스를 깜빡하면 */
-const PRICE_NO_SAUCE = 700
 /** 주문이랑 다르게 만들면 (빼 달란 걸 넣으면) 손님이 그냥 가요 */
 const PRICE_WRONG = 0
 /** 불판에 올린 뒤 익기까지(초) */
@@ -435,9 +433,12 @@ export class ToastGame {
     }
     this.onWork?.()
     this.renderWrap()
-    // 주문서에 있는 재료(소스 빼고)가 다 모이면 완성
+    // 주문서에 있는 건 소스까지 다 모여야 완성 (소스를 마지막에 뿌려도 기다려 줘요)
+    const skip = this.order.skip
     const parts: Exclude<WrapPart, 'bread'>[] = ['ham', 'egg', 'cabbage', 'pickle']
-    if (w.bread && parts.every((p) => w[p] || this.order.skip.includes(p))) this.sell()
+    const filled = w.bread && parts.every((p) => w[p] || skip.includes(p))
+    if (filled && (w.sauce || skip.includes('sauce'))) this.sell()
+    else if (filled && part !== 'sauce') this.say('소스도 쭉 뿌려 줘', 'hello', 1.6)
     return true
   }
 
@@ -496,8 +497,7 @@ export class ToastGame {
     const w = this.wrap
     const skip = this.order.skip
     const wrong = skip.some((p) => w[p])
-    const noSauce = !w.sauce && !skip.includes('sauce')
-    const price = wrong ? PRICE_WRONG : noSauce ? PRICE_NO_SAUCE : PRICE
+    const price = wrong ? PRICE_WRONG : PRICE
     this.selling = true
     if (wrong) {
       // 빼 달란 걸 넣었어요: 손님이 그냥 가 버려요
@@ -518,7 +518,7 @@ export class ToastGame {
         this.reachedAt = Math.round(this.elapsed * 10) / 10
         window.setTimeout(() => this.music.sfx('ding'), 520)
         this.say(`${won(GOAL)} 달성! 더 모아 보자`, 'joy', 1.8)
-      } else this.say(noSauce ? '앗, 소스를 깜빡했어' : '완성! 맛있겠다', noSauce ? 'sad' : 'joy', 1.3)
+      } else this.say('완성! 맛있겠다', 'joy', 1.3)
       this.floatText(`+${won(price)}`)
       this.stage?.querySelector('.ts-order')?.classList.add('is-done')
     }
