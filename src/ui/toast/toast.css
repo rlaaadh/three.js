@@ -257,6 +257,46 @@
   cursor: pointer;
 }
 
+/* 톡 눌러 뒤집은 재료: 휙 뒤집히고, 아래에 "안 타요" 딱지 */
+.ts-food.is-flip {
+  animation: ts-flip 0.42s ease;
+}
+
+@keyframes ts-flip {
+  0% {
+    transform: translateY(0) rotateX(0);
+  }
+  45% {
+    transform: translateY(-34px) rotateX(90deg);
+  }
+  100% {
+    transform: translateY(0) rotateX(180deg) scaleY(-1);
+  }
+}
+
+.ts-keep {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  translate: -50% 0;
+  padding: 2px 10px 1px;
+  border-radius: 999px;
+  background: #fff6d6;
+  box-shadow: 0 0 0 2px #f3c96e;
+  font-size: 14px;
+  color: #8a6a3a;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: ts-keep-in 0.3s 0.3s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+@keyframes ts-keep-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
 .ts-food {
   position: relative;
 }
@@ -821,6 +861,19 @@
   border-radius: 0.9em;
   background: #fff0ec;
   text-align: center;
+}
+
+/* 인트로 팁 (뒤집기) */
+.ts-tip {
+  margin: 0.8em 0 0;
+  padding: 0.45em 0.8em;
+  border-radius: 0.9em;
+  background: #fff6d6;
+  text-align: center;
+}
+
+.ts-tip + .ts-warn {
+  margin-top: 0.4em;
 }
 
 /* 인트로 랭킹 팝업 */
