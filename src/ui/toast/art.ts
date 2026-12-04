@@ -36,11 +36,15 @@ export function bread(st: Doneness, w = 120, sauce = false) {
   return `<svg width="${w}" height="${w * 0.92}" viewBox="0 0 120 110"><path d="M14 40C6 16 30 4 60 6s56 10 46 34v58q0 8-8 8H22q-8 0-8-8z" fill="${c[1]}"/><path d="M22 42C16 24 34 14 60 15s46 8 38 27v52q0 5-5 5H27q-5 0-5-5z" fill="${c[0]}"/>${
     st === 'cooked' ? '<path d="M34 60h52M34 76h52" stroke="#eab36a" stroke-width="5" stroke-linecap="round" opacity=".6"/>' : ''
   }${st === 'burnt' ? '<path d="M30 50l8 10M70 40l10 6M50 80l14 6" stroke="#4a3022" stroke-width="5" stroke-linecap="round" opacity=".6"/>' : ''}${
-    sauce
-      ? '<path d="M30 36q8 10 16 0t16 0 16 0 14 0M28 58q8 10 16 0t16 0 16 0 16 0M28 76q8 10 16 0t16 0 16 0 16 0" fill="none" stroke="#f2785e" stroke-width="5" stroke-linecap="round"/>'
-      : ''
+    sauce ? SAUCE_PATH : ''
   }</svg>`
 }
+
+const SAUCE_PATH =
+  '<path d="M30 36q8 10 16 0t16 0 16 0 14 0M28 58q8 10 16 0t16 0 16 0 16 0M28 76q8 10 16 0t16 0 16 0 16 0" fill="none" stroke="#f2785e" stroke-width="5" stroke-linecap="round"/>'
+
+/** 소스(케첩) 지그재그만: bread()와 같은 크기 · 자리라서 빵 위에 겹쳐 맨 위에 그릴 수 있어요 */
+export const sauceZigzag = (w = 120) => `<svg width="${w}" height="${w * 0.92}" viewBox="0 0 120 110">${SAUCE_PATH}</svg>`
 
 /** 햄 */
 export function ham(st: Doneness, w = 110) {

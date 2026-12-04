@@ -405,6 +405,11 @@
   position: absolute;
 }
 
+/* 소스(케첩)는 포장지 위 재료 중 맨 위 */
+.ts-at--sauce {
+  z-index: 1;
+}
+
 .ts-wrapped {
   position: absolute;
   left: 37px;

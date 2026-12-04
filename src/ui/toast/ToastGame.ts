@@ -780,11 +780,13 @@ export class ToastGame {
       return
     }
     box.innerHTML =
-      (w.bread ? `<div class="ts-at" style="left:26px;top:30px">${A.bread('cooked', 140, w.sauce)}</div>` : '') +
+      (w.bread ? `<div class="ts-at" style="left:26px;top:30px">${A.bread('cooked', 140)}</div>` : '') +
       (w.cabbage ? `<div class="ts-at" style="left:30px;top:40px">${A.shreds(128, 34, 7)}</div>` : '') +
       (w.ham ? `<div class="ts-at" style="left:36px;top:56px;transform:rotate(-8deg)">${A.ham('cooked', 96)}</div>` : '') +
       (w.egg ? `<div class="ts-at" style="left:56px;top:82px">${A.egg('cooked', 90)}</div>` : '') +
-      (w.pickle ? `<div class="ts-at" style="left:52px;top:70px">${A.pickle(30)}</div><div class="ts-at" style="left:112px;top:100px">${A.pickle(30)}</div>` : '')
+      (w.pickle ? `<div class="ts-at" style="left:52px;top:70px">${A.pickle(30)}</div><div class="ts-at" style="left:112px;top:100px">${A.pickle(30)}</div>` : '') +
+      // 소스(케첩)는 재료에 가리지 않게 맨 위에
+      (w.bread && w.sauce ? `<div class="ts-at ts-at--sauce" style="left:26px;top:30px">${A.sauceZigzag(140)}</div>` : '')
   }
 
   private renderHud() {
