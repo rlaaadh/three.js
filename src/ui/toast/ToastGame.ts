@@ -7,9 +7,9 @@ import { celebrateChampion, championBefore, showChampionNote } from '../champion
 import { TOAST_BOARD, fetchToastTop, submitToastScore, toastBetter, type ToastScore } from './ranking'
 
 /** 제한 시간(초) */
-const TIME_LIMIT = 60
+export const TIME_LIMIT = 60
 /** 성공으로 치는 돈: 1분이 끝날 때 이만큼 넘게 모았으면 성공 (바꾸려면 이 숫자만 고치면 돼요) */
-const GOAL = 6000
+export const GOAL = 6000
 /** 토스트 한 개 값 */
 const PRICE = 1000
 /** 주문이랑 다르게 만들면 (빼 달란 걸 넣으면) 손님이 그냥 가요 */

@@ -21,6 +21,8 @@ import { Iris } from './ui/Iris'
 import { Kkomantle } from './ui/kkomantle/Kkomantle'
 import { JellyGame } from './ui/jelly/JellyGame'
 import { ToastGame } from './ui/toast/ToastGame'
+import { Notice } from './ui/notice/Notice'
+import { CURRENT_NOTICE } from './ui/notice/notices'
 import { GameRoom, GAME_ROOM_HINTS, GAME_ROOM_LABELS } from './world/GameRoom'
 import { DEFAULT_HINT } from './interaction/Pointer'
 import { loadHandFont } from './utils/fonts'
@@ -125,7 +127,11 @@ loader.start([sceneReady]).then(() => {
   }
   stage.zoomTarget = 1
   intro.t = 0
+  // 방이 다 그려지고 곰돌이가 내려온 뒤 공지 (새 게임 · 바뀐 게임 알림, src/ui/notice/notices.ts)
+  window.setTimeout(() => notice.showIfNeeded(), 1600)
 })
+
+const notice = new Notice(CURRENT_NOTICE)
 
 // ---------- 앱 창: 타자 연습 (책상) · 설거지 게임 (싱크대) · 토스트 만들기 (가스레인지) · 얼초 만들기 (냉장고) · 완벽한 잠을 사수하라 (침대) ----------
 // 배경음악 · 효과음은 하나를 같이 써요 (♪로 끄면 둘 다 꺼져요)

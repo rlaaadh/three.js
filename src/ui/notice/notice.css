@@ -1,0 +1,210 @@
+/* ---------- 첫 로딩 뒤 공지 팝업 (게임 창과 같은 레트로 창, 작게 가운데) ---------- */
+.notice {
+  z-index: 9;
+}
+
+.notice .notice__frame {
+  top: 50%;
+  width: min(calc(100vw - 40px), 400px);
+  height: auto;
+  aspect-ratio: auto;
+  translate: -50% -50%;
+  container-type: normal;
+}
+
+.notice .notice__window {
+  height: auto;
+  max-height: calc(100dvh - 60px);
+  font-size: 16px;
+}
+
+.notice .appwin__name {
+  font-size: 18px;
+}
+
+.notice .notice__body {
+  overflow-y: auto;
+  padding: 0.9em 1.3em 1.1em;
+}
+
+.notice .notice__body > * {
+  height: auto;
+}
+
+.notice__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+/* 그림: 인사하는 곰돌이 + 포장 토스트, 왼쪽 위에 NEW 스티커 */
+.notice__hero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.2em;
+  width: 100%;
+  height: 8.6em;
+  border-radius: 1.2em;
+  background: radial-gradient(circle at 50% 70%, #fff1c8 0 45%, transparent 46%), #fde7b9;
+}
+
+.notice__bear {
+  width: 6.2em;
+  margin-bottom: -0.2em;
+}
+
+.notice__bear svg {
+  display: block;
+}
+
+.notice__toast {
+  margin-bottom: 0.6em;
+  rotate: 8deg;
+}
+
+.notice__toast svg {
+  display: block;
+  width: 3.6em;
+  height: auto;
+}
+
+.notice__badge {
+  position: absolute;
+  left: 0.8em;
+  top: 0.7em;
+  padding: 0.15em 0.7em 0.1em;
+  border: 2.5px solid var(--win-line);
+  border-radius: 999px;
+  background: var(--win-point);
+  box-shadow: 0 0.18em 0 var(--win-line);
+  color: #fff;
+  font-size: 1.05em;
+  letter-spacing: 0.06em;
+  rotate: -8deg;
+  animation: notice-badge 1.6s ease-in-out infinite;
+}
+
+@keyframes notice-badge {
+  50% {
+    scale: 1.08;
+  }
+}
+
+.notice__kicker {
+  margin: 0.8em 0 0;
+  font-size: 0.95em;
+  color: var(--win-point);
+}
+
+.notice__title {
+  margin: 0.05em 0 0;
+  font-size: 1.9em;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.notice__lead {
+  margin: 0.35em 0 0.8em;
+  font: 0.92em/1.4 var(--font-read);
+  color: #7a5e4c;
+}
+
+.notice__list {
+  display: grid;
+  gap: 0.35em;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.notice__list li {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.45em 0.7em;
+  border-radius: 0.8em;
+  background: #fff6df;
+  font: 0.9em/1.35 var(--font-read);
+  color: #6b5242;
+}
+
+.notice__list b {
+  color: var(--win-point);
+  font-weight: 600;
+}
+
+.notice__tag {
+  flex: none;
+  width: 3.6em;
+  padding: 0.1em 0;
+  border-radius: 999px;
+  background: var(--win-bar);
+  font: 0.95em var(--font-hand);
+  color: var(--win-line);
+  text-align: center;
+}
+
+/* 아래: 왼쪽 "다시 보지 않기" · 오른쪽 닫기 */
+.notice__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  width: 100%;
+  margin-top: 1em;
+}
+
+.notice__never {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  font-size: 1em;
+  color: #7a5e4c;
+  cursor: pointer;
+  user-select: none;
+}
+
+.notice__never input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.notice__box {
+  display: grid;
+  place-items: center;
+  width: 1.2em;
+  height: 1.2em;
+  border: 2.5px solid var(--win-line);
+  border-radius: 0.35em;
+  background: #fff;
+}
+
+.notice__never input:checked + .notice__box {
+  background: var(--win-point);
+}
+
+.notice__never input:checked + .notice__box::after {
+  content: '';
+  width: 0.32em;
+  height: 0.58em;
+  margin-top: -0.12em;
+  border: solid #fff;
+  border-width: 0 0.16em 0.16em 0;
+  rotate: 45deg;
+}
+
+.notice__never input:focus-visible + .notice__box {
+  outline: 3px solid var(--win-point);
+  outline-offset: 2px;
+}
+
+.notice__foot .tbutton {
+  padding: 0.25em 1.5em;
+  font-size: 1.2em;
+}

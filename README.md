@@ -43,6 +43,10 @@ src/
 │   ├── DishGame.ts          싱크대 설거지 게임 (스페이스바 연타로 완료율 채우기)
 │   ├── dishRanking.ts       설거지 게임 랭킹 (Supabase dish_scores 테이블)
 │   ├── ChocoGame.ts         냉장고 얼초 만들기 게임 (녹이기 → 틀에 붓기 → 토핑 → 얼리기)
+│   ├── notice/
+│   │   ├── notices.ts       첫 로딩 뒤 공지 내용 (새 게임 · 바뀐 게임): id를 바꾸면 "다시 보지 않기" 했던 사람에게도 다시 떠요
+│   │   ├── Notice.ts        공지 팝업 (게임 창과 같은 레트로 창, 왼쪽 아래 다시 보지 않기 · 닫기)
+│   │   └── notice.css       공지 팝업 스타일
 │   ├── SleepGame.ts         침대 꿈나라.app: 완벽한 잠을 사수하라! (클릭 점프 달리기, 캔버스로 그려요)
 │   ├── SleepGame.css        꿈나라.app 스타일 (인트로 · 멈춤 · 깼다! 팝업은 떨어지는 낱말연습 조각을 같이 써요)
 │   ├── sleepRanking.ts      완벽한 잠을 사수하라 랭킹 (Supabase sleep_scores · 스피드 게임은 sleep_speed_scores 테이블)
