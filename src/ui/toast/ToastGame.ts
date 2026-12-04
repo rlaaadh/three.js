@@ -8,8 +8,8 @@ import { TOAST_BOARD, fetchToastTop, submitToastScore, toastBetter, type ToastSc
 
 /** 제한 시간(초) */
 const TIME_LIMIT = 60
-/** 모아야 하는 돈 (바꾸려면 이 숫자만 고치면 돼요. 랭킹 SQL의 money 범위도 같이 확인) */
-const GOAL = 3000
+/** 성공으로 치는 돈: 1분이 끝날 때 이만큼 넘게 모았으면 성공 (바꾸려면 이 숫자만 고치면 돼요) */
+const GOAL = 5000
 /** 토스트 한 개 값 (소스까지 다 바르면) */
 const PRICE = 1000
 /** 소스를 깜빡하면 */
@@ -28,7 +28,8 @@ const PORTION = 3
 const MAX_SHREDS = 9
 /** 한 번 썰 때 양배추가 줄어드는 폭 (그림 단위, 72까지 썰면 새 양배추) */
 const CHOP_STEP = 12
-const BEST_KEY = 'tiny-room-toast-best'
+/** 내 최고 기록 { money, time } (모은 돈 많은 순 → 목표까지 걸린 시간 짧은 순) */
+const BEST_KEY = 'tiny-room-toast-best-v2'
 
 type Phase = 'intro' | 'playing' | 'over'
 type Food = 'bread' | 'ham' | 'egg'
@@ -205,7 +206,7 @@ function makeOrder(no: number): Order {
  * 도마를 누르면 도마가 가운데로 커지고 양배추를 톡톡 썰어요 (불판을 누르면 다시 불판이 가운데로).
  * 손님 주문서를 보고 포장지에 빵 → 햄 · 계란 · 양배추 · 피클을 모으면 토스트 완성, 한 개 1,000원.
  * 손님이 빼 달란 걸 넣으면 돈을 못 받고 손님이 가요 (잘못 만든 건 포장지째 쓰레기통에).
- * 1분 안에 3,000원을 모으면 성공 (걸린 시간으로 랭킹), 너무 오래 두면 까맣게 타요.
+ * 1분 동안 팔아서 5,000원을 넘기면 성공 (모은 돈 많은 순 → 5,000원까지 걸린 시간 짧은 순으로 랭킹), 너무 오래 두면 까맣게 타요.
  * 탄 재료나 잘못 올린 재료 · 남는 양배추는 쓰레기통에 끌어다 버려요.
  */
 export class ToastGame {
@@ -228,6 +229,8 @@ export class ToastGame {
   private money = 0
   private toasts = 0
   private elapsed = 0
+  /** 목표 금액을 넘긴 시각(초), 아직이면 null */
+  private reachedAt: number | null = null
 
   private root: HTMLElement | null = null
   private stage: HTMLElement | null = null
@@ -281,7 +284,8 @@ export class ToastGame {
       this.blinkIn = 2.5 + Math.random() * 2.5
       this.setBear('blink', 0.16)
     }
-    if (this.elapsed >= TIME_LIMIT) this.finish(false)
+    // 1분이 다 되면 끝: 목표 금액을 넘겼으면 성공
+    if (this.elapsed >= TIME_LIMIT) this.finish(this.reachedAt !== null)
   }
 
   // ---------- 진행 ----------
@@ -300,6 +304,7 @@ export class ToastGame {
     this.money = 0
     this.toasts = 0
     this.elapsed = 0
+    this.reachedAt = null
     this.press = null
     this.bearMood = 'base'
   }
@@ -326,7 +331,7 @@ export class ToastGame {
       </div>
       <div class="ts-card ts-intro__card" role="dialog" aria-label="토스트 게임 방법">
         <p class="ts-intro__title">길거리 토스트 오픈!</p>
-        <p class="ts-intro__goal"><b>${timeText(TIME_LIMIT)}</b> 안에 토스트를 팔아 <b>${won(GOAL)}</b> 모으기</p>
+        <p class="ts-intro__goal"><b>${timeText(TIME_LIMIT)}</b> 동안 토스트를 팔아 <b>${won(GOAL)}</b> 넘게 모으기<br /><small>많이 모을수록 랭킹이 올라가요</small></p>
         <ol class="ts-steps">
           <li><span>1</span>식빵 · 햄 · 계란을 끌어다 불판에 올려요</li>
           <li><span>2</span>노릇해진 빵에 소스를 끌어다 쭉</li>
@@ -507,7 +512,13 @@ export class ToastGame {
       this.music.sfx('paper')
       window.setTimeout(() => this.music.sfx('coins'), 280)
       this.onGood?.()
-      this.say(noSauce ? '앗, 소스를 깜빡했어' : '완성! 맛있겠다', noSauce ? 'sad' : 'joy', 1.3)
+      const reached = this.reachedAt === null && this.money >= GOAL
+      if (reached) {
+        // 목표 달성! 시간은 랭킹 동점 가르기에 써요. 1분이 끝날 때까지 계속 팔아요
+        this.reachedAt = Math.round(this.elapsed * 10) / 10
+        window.setTimeout(() => this.music.sfx('ding'), 520)
+        this.say(`${won(GOAL)} 달성! 더 모아 보자`, 'joy', 1.8)
+      } else this.say(noSauce ? '앗, 소스를 깜빡했어' : '완성! 맛있겠다', noSauce ? 'sad' : 'joy', 1.3)
       this.floatText(`+${won(price)}`)
       this.stage?.querySelector('.ts-order')?.classList.add('is-done')
     }
@@ -523,12 +534,6 @@ export class ToastGame {
         this.renderOrder()
       }
     }, 900)
-    if (this.money >= GOAL) {
-      this.phase = 'over'
-      this.music.stop()
-      this.music.setSizzle(0)
-      this.finishTimer = window.setTimeout(() => this.finish(true), 1100)
-    }
   }
 
   /** 도마에서 양배추 톡톡 */
@@ -797,7 +802,8 @@ export class ToastGame {
     const time = this.stage.querySelector<HTMLElement>('[data-ref="time"]')!
     time.textContent = clock(left)
     time.classList.toggle('ts-pt', left <= 10)
-    this.stage.querySelector('[data-ref="money"]')!.textContent = `${this.money.toLocaleString('ko-KR')} / ${won(GOAL)}`
+    const money = this.stage.querySelector<HTMLElement>('[data-ref="money"]')!
+    money.textContent = this.money >= GOAL ? `${won(this.money)} 달성!` : `${this.money.toLocaleString('ko-KR')} / ${won(GOAL)}`
   }
 
   // ---------- 포인터 ----------
@@ -1028,7 +1034,7 @@ export class ToastGame {
       <div class="ts ts-result ts-fail">
         <div class="ts-result__head">
           <p class="ts-big">오늘 장사는 <em>여기까지…</em></p>
-          <p class="ts-sub">${timeText(TIME_LIMIT)} 안에 ${won(GOAL)}을 못 모았어요.</p>
+          <p class="ts-sub">${timeText(TIME_LIMIT)} 동안 ${won(GOAL)}을 못 모았어요.</p>
         </div>
         <div class="ts-result__stage" aria-hidden="true">
           <div class="ts-result__bear">${A.bear('sad')}</div>
@@ -1050,17 +1056,17 @@ export class ToastGame {
   }
 
   private showSuccess() {
-    const time = Math.round(this.elapsed * 10) / 10
-    const best = this.saveBest(time)
-    const isBest = best === time
-    const record: Omit<ToastScore, 'nickname'> = { toasts: this.toasts, money: this.money, time_sec: time }
+    const time = this.reachedAt ?? TIME_LIMIT
+    const record: Omit<ToastScore, 'nickname'> = { money: this.money, time_sec: time }
+    const best = this.saveBest(record)
+    const isBest = best.money === record.money && best.time_sec === record.time_sec
     const hasRank = rankingEnabled()
     this.win.body.innerHTML = `
       <div class="ts ts-result ts-win${hasRank ? '' : ' is-solo'}">
         <div class="ts-win__left">
           <div class="ts-result__head">
             <p class="ts-big">토스트 장사 <em>대성공!</em></p>
-            <p class="ts-sub">${won(GOAL)}을 다 모았어요${isBest ? ' · <b>내 최고 기록!</b>' : ` · 내 최고 기록 ${secText(best)}`}</p>
+            <p class="ts-sub">1분 동안 ${won(this.money)} 모았어요${isBest ? ' · <b>내 최고 기록!</b>' : ` · 내 최고 기록 ${won(best.money)} (${secText(best.time_sec)})`}</p>
           </div>
           <div class="ts-result__stage" aria-hidden="true">
             <div class="ts-result__bear">${A.bear('joy')}</div>
@@ -1069,7 +1075,7 @@ export class ToastGame {
           <div class="ts-stats">
             <div class="ts-stat"><span>판 토스트</span><b>${this.toasts}개</b></div>
             <div class="ts-stat"><span>모은 돈</span><b>${won(this.money)}</b></div>
-            <div class="ts-stat"><span>걸린 시간</span><b>${secText(time)}</b></div>
+            <div class="ts-stat"><span>${won(GOAL)}까지</span><b>${secText(time)}</b></div>
           </div>
           ${this.resultButtons()}
         </div>
@@ -1151,24 +1157,29 @@ export class ToastGame {
     void renderRanking(pop.querySelector<HTMLElement>('[data-ref="rankList"]')!, {})
   }
 
-  // ---------- 최고 기록 (이 브라우저에만 저장, 짧을수록 좋아요) ----------
+  // ---------- 최고 기록 (이 브라우저에만 저장, 랭킹과 같은 기준) ----------
 
-  private saveBest(time: number) {
-    let best = Infinity
+  private saveBest(record: Omit<ToastScore, 'nickname'>) {
+    let best: Omit<ToastScore, 'nickname'> | null = null
     try {
-      best = Number(localStorage.getItem(BEST_KEY)) || Infinity
-      if (time < best) localStorage.setItem(BEST_KEY, String(time))
+      const saved = JSON.parse(localStorage.getItem(BEST_KEY) ?? 'null')
+      if (saved && typeof saved.money === 'number' && typeof saved.time_sec === 'number') best = saved
+      if (!best || toastBetter(record, best)) {
+        localStorage.setItem(BEST_KEY, JSON.stringify(record))
+        best = record
+      }
     } catch {
       // 저장소를 못 쓰면 이번 기록만
+      best = record
     }
-    return Math.min(best, time)
+    return best ?? record
   }
 }
 
 /** 랭킹 카드 (withForm: 성공 화면의 이름 등록 칸) */
 function rankCard(withForm: boolean) {
-  return `<section class="ts-card ts-rank" aria-label="빨리 만들기 랭킹">
-    <p class="ts-rank__title">👑 빨리 만들기 랭킹</p>
+  return `<section class="ts-card ts-rank" aria-label="최고의 요리 랭킹">
+    <p class="ts-rank__title">👑 최고의 요리 랭킹</p>
     ${
       withForm
         ? `<form class="ts-rank__form" data-ref="rankForm" autocomplete="off">
@@ -1179,20 +1190,20 @@ function rankCard(withForm: boolean) {
         : ''
     }
     <ol class="trank__list ts-rank__list" data-ref="rankList"><li class="trank__empty">불러오는 중...</li></ol>
-    <p class="ts-rank__hint">${won(GOAL)}을 모은 판만, 걸린 시간이 짧은 순으로 올라가요</p>
+    <p class="ts-rank__hint">${won(GOAL)} 넘게 모은 판만, 모은 돈이 많은 순 → 같으면 ${won(GOAL)}까지 빨리 모은 순</p>
   </section>`
 }
 
-/** TOP 10 그리기: 순위(1등 👑) · 이름 · 토스트 수 · 걸린 시간. preview가 있으면 "나 (이번 판)" 줄을 끼워 넣어요 */
+/** TOP 10 그리기: 순위(1등 👑) · 이름 · 모은 돈 · 목표까지 걸린 시간. preview가 있으면 "나 (이번 판)" 줄을 끼워 넣어요 */
 async function renderRanking(list: HTMLElement, opts: { preview?: Omit<ToastScore, 'nickname'>; mine?: string }) {
   try {
     const top = await fetchToastTop()
     if (!list.isConnected) return
-    type Row = Pick<ToastScore, 'nickname' | 'toasts' | 'time_sec'> & { me?: boolean }
+    type Row = Pick<ToastScore, 'nickname' | 'money' | 'time_sec'> & { me?: boolean }
     let rows: Row[] = top
     if (opts.preview) {
       const at = top.findIndex((row) => toastBetter(opts.preview!, row))
-      const me: Row = { nickname: '나 (이번 판)', toasts: opts.preview.toasts, time_sec: opts.preview.time_sec, me: true }
+      const me: Row = { nickname: '나 (이번 판)', money: opts.preview.money, time_sec: opts.preview.time_sec, me: true }
       rows = at < 0 ? [...top, me] : [...top.slice(0, at), me, ...top.slice(at)]
       rows = rows.slice(0, RANK_LIMIT + 1)
     }
@@ -1203,7 +1214,7 @@ async function renderRanking(list: HTMLElement, opts: { preview?: Omit<ToastScor
             return `<li class="trank__row ts-rank__row${isMine ? ' is-mine' : ''}">
               <span class="trank__no">${i === 0 ? '👑' : i + 1}</span>
               <span class="trank__name">${escapeHtml(row.nickname)}</span>
-              <span class="ts-rank__count">${row.toasts}개</span>
+              <span class="ts-rank__money">${won(Number(row.money))}</span>
               <span class="ts-rank__time">${secText(Number(row.time_sec))}</span>
             </li>`
           })
