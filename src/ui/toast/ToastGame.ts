@@ -482,6 +482,11 @@ export class ToastGame {
     food.classList.remove('is-flip')
     void food.offsetWidth
     food.classList.add('is-flip')
+    const pop = document.createElement('span')
+    pop.className = 'ts-flip-pop'
+    pop.textContent = '휙!'
+    this.slotEl(i)?.append(pop)
+    setTimeout(() => pop.remove(), 600)
   }
 
   private discard(i: number) {

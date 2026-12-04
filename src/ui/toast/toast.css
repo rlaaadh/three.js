@@ -257,21 +257,42 @@
   cursor: pointer;
 }
 
-/* 톡 눌러 뒤집은 재료: 휙 뒤집혀요 (다 익은 건 구운 시간이 1초 줄어요) */
+/* 톡 눌러 뒤집은 재료: 위로 휙 뛰어올라 앞뒤로 한 바퀴 돌고, 내려앉으며 살짝 눌려요 (다 익은 건 구운 시간이 1초 줄어요) */
 .ts-food.is-flip {
-  animation: ts-flip 0.42s ease;
+  z-index: 3;
+  animation: ts-flip 0.55s cubic-bezier(0.3, 0.7, 0.4, 1);
 }
 
 @keyframes ts-flip {
   0% {
-    transform: translateY(0) rotateX(0);
+    transform: perspective(420px) translateY(0) rotateX(0);
   }
-  45% {
-    transform: translateY(-34px) rotateX(90deg);
+  20% {
+    transform: perspective(420px) translateY(-46px) rotateX(70deg) scale(1.08);
+  }
+  50% {
+    transform: perspective(420px) translateY(-58px) rotateX(180deg) scale(1.1);
+  }
+  80% {
+    transform: perspective(420px) translateY(-8px) rotateX(330deg) scale(1.02);
+  }
+  90% {
+    transform: perspective(420px) translateY(0) rotateX(360deg) scale(1.08, 0.88);
   }
   100% {
-    transform: translateY(0) rotateX(180deg) scaleY(-1);
+    transform: perspective(420px) translateY(0) rotateX(360deg);
   }
+}
+
+.ts-flip-pop {
+  position: absolute;
+  right: 10px;
+  top: 4px;
+  font-size: 24px;
+  color: var(--win-point);
+  text-shadow: 0 2px 0 #fff;
+  pointer-events: none;
+  animation: ts-pop 0.6s ease-out both;
 }
 
 .ts-food {
