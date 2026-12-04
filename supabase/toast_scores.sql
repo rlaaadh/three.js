@@ -8,7 +8,7 @@ create table if not exists public.toast_scores (
   nickname text not null check (char_length(btrim(nickname)) between 1 and 12),
   toasts smallint not null check (toasts between 1 and 100),
   money int not null check (money between 1000 and 1000000),
-  time_sec numeric(5, 1) not null check (time_sec between 1 and 120), -- 제한 시간 40초 (나중에 늘려도 들어가게 120까지)
+  time_sec numeric(5, 1) not null check (time_sec between 1 and 120), -- 제한 시간 1분 (나중에 늘려도 들어가게 120까지)
   created_at timestamptz not null default now()
 );
 

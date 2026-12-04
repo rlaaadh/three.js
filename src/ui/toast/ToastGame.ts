@@ -7,7 +7,7 @@ import { celebrateChampion, championBefore, showChampionNote } from '../champion
 import { TOAST_BOARD, fetchToastTop, submitToastScore, toastBetter, type ToastScore } from './ranking'
 
 /** 제한 시간(초) */
-const TIME_LIMIT = 40
+const TIME_LIMIT = 60
 /** 모아야 하는 돈 (바꾸려면 이 숫자만 고치면 돼요. 랭킹 SQL의 money 범위도 같이 확인) */
 const GOAL = 3000
 /** 토스트 한 개 값 (소스까지 다 바르면) */
@@ -67,6 +67,8 @@ interface Layout {
   /** 작게 줄어든 불판 · 도마 자리 (왼쪽 위, 배율) */
   mini: [number, number, number]
   wrap: [number, number]
+  /** 쓰레기통 (왼쪽 위) */
+  trash: [number, number]
   bear: [number, number, number]
   say: [number, number]
 }
@@ -78,6 +80,8 @@ const CW = (GW - 40) / 3
 const CH = (GH - 40) / 2
 const WRAP_W = 192
 const WRAP_H = 190
+const TRASH_W = 96
+const TRASH_H = 100
 
 const LANDSCAPE: Layout = {
   W: 1074,
@@ -90,6 +94,7 @@ const LANDSCAPE: Layout = {
   G: [252, 264],
   mini: [18, 278, 214 / GW],
   wrap: [864, 300],
+  trash: [918, 530],
   bear: [24, 488, 122],
   say: [128, 500],
 }
@@ -105,6 +110,7 @@ const PORTRAIT: Layout = {
   G: [47, 320],
   mini: [24, 740, 300 / GW],
   wrap: [444, 746],
+  trash: [532, 972],
   bear: [340, 944, 100],
   say: [24, 980],
 }
@@ -127,6 +133,8 @@ const clock = (sec: number) => {
   const s = Math.max(0, Math.ceil(sec))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
+/** 60초 → 1분, 90초 → 1분 30초 */
+const timeText = (sec: number) => (sec % 60 === 0 ? `${sec / 60}분` : sec > 60 ? `${Math.floor(sec / 60)}분 ${sec % 60}초` : `${sec}초`)
 const secText = (sec: number) => `${(Math.round(sec * 10) / 10).toFixed(1)}초`
 
 function doneness(s: Slot): A.Doneness {
@@ -154,7 +162,8 @@ const emptyWrap = (): Wrap => ({ bread: false, sauce: false, ham: false, egg: fa
  * 식빵 · 햄 · 계란을 끌어다 불판(6칸)에 올려 굽고, 노릇한 빵엔 소스를 쭉.
  * 도마를 누르면 도마가 가운데로 커지고 양배추를 톡톡 썰어요 (불판을 누르면 다시 불판이 가운데로).
  * 포장지에 빵 → 햄 · 계란 · 양배추 · 피클을 모으면 토스트 완성, 한 개 1,000원.
- * 40초 안에 3,000원을 모으면 성공 (걸린 시간으로 랭킹), 너무 오래 두면 까맣게 타요 (불판 밖으로 끌어내 버려요).
+ * 1분 안에 3,000원을 모으면 성공 (걸린 시간으로 랭킹), 너무 오래 두면 까맣게 타요.
+ * 탄 재료나 잘못 올린 재료 · 남는 양배추는 쓰레기통에 끌어다 버려요.
  */
 export class ToastGame {
   /** 재료를 올리거나 옮길 때 (캐릭터가 휘휘 저어요) */
@@ -272,14 +281,14 @@ export class ToastGame {
       </div>
       <div class="ts-card ts-intro__card" role="dialog" aria-label="토스트 게임 방법">
         <p class="ts-intro__title">길거리 토스트 오픈!</p>
-        <p class="ts-intro__goal"><b>${TIME_LIMIT}초</b> 안에 토스트를 팔아 <b>${won(GOAL)}</b> 모으기</p>
+        <p class="ts-intro__goal"><b>${timeText(TIME_LIMIT)}</b> 안에 토스트를 팔아 <b>${won(GOAL)}</b> 모으기</p>
         <ol class="ts-steps">
           <li><span>1</span>식빵 · 햄 · 계란을 끌어다 불판에 올려요</li>
           <li><span>2</span>노릇해진 빵에 소스를 끌어다 쭉</li>
           <li><span>3</span>도마를 누르고 양배추를 톡톡 썰어요</li>
           <li><span>4</span>포장지에 빵부터 놓고 재료를 다 모으면 완성!</li>
         </ol>
-        <p class="ts-warn">너무 오래 두면 까맣게 타요 · 탄 재료는 불판 밖으로 휙</p>
+        <p class="ts-warn">너무 오래 두면 까맣게 타요 · 탄 재료는 쓰레기통에 휙</p>
         <div class="ts-buttons">
           <button type="button" class="tbutton tbutton--main" data-action="start">시작하기</button>
           ${rankingEnabled() ? '<button type="button" class="tbutton" data-action="ranking">🏆 랭킹 보기</button>' : ''}
@@ -315,7 +324,7 @@ export class ToastGame {
     if (after === 'cooked') this.music.sfx('tick')
     else if (after === 'burnt') {
       this.music.sfx('burn')
-      this.say('앗, 탔어… 밖으로 휙!', 'sad', 1.6)
+      this.say('앗, 탔어… 쓰레기통에 휙!', 'sad', 1.6)
     }
   }
 
@@ -406,6 +415,24 @@ export class ToastGame {
     this.slots[i] = null
     this.music.sfx('thud')
     this.renderSlots()
+  }
+
+  /** 쓰레기통에 넣기: 불판 위 재료는 어떤 상태든, 도마의 채 썬 양배추는 다, 선반에서 잘못 집은 건 그냥 내려놓기 */
+  private toTrash(src: Source) {
+    if (typeof src === 'number') {
+      if (!this.slots[src]) return
+      this.slots[src] = null
+      this.renderSlots()
+    } else if (src === 'board') {
+      this.shredCount = 0
+      this.renderBoard()
+    }
+    this.music.sfx('thud')
+    const bin = this.stage?.querySelector<HTMLElement>('.ts-trash')
+    if (!bin) return
+    bin.classList.remove('is-gulp')
+    void bin.offsetWidth
+    bin.classList.add('is-gulp')
   }
 
   /** 토스트 완성: 종이에 싸서 팔아요 */
@@ -531,6 +558,7 @@ export class ToastGame {
     const [gx, gy] = L.G
     const [mx, my, k] = L.mini
     const [wx, wy] = L.wrap
+    const [tx, ty] = L.trash
     this.root.style.setProperty('--mini', `translate(${mx - gx}px, ${my - gy}px) scale(${k})`)
     this.root.style.setProperty('--small', `translate(${mx - gx}px, ${my + 20 * k - (gy + 20)}px) scale(${k})`)
     this.root.classList.toggle('is-board', this.view === 'board')
@@ -576,6 +604,8 @@ export class ToastGame {
         <div class="ts-lab ts-small-label" style="left:${mx}px;width:${GW * k}px;top:${my + GH * k + 6}px">${this.view === 'board' ? '불판' : '도마'}</div>
         <div class="ts-wrap" style="left:${wx}px;top:${wy}px;width:${WRAP_W}px;height:${WRAP_H}px"><i class="ts-wrap__paper"></i><i class="ts-wrap__lines"></i><div class="ts-wrap__items"></div></div>
         <div class="ts-lab" style="left:${wx}px;width:${WRAP_W}px;top:${wy + WRAP_H + 6}px">포장지</div>
+        <div class="ts-trash" style="left:${tx}px;top:${ty}px;width:${TRASH_W}px;height:${TRASH_H}px" aria-label="쓰레기통">${A.trashCan(TRASH_W)}</div>
+        <div class="ts-lab" style="left:${tx - 10}px;width:${TRASH_W + 20}px;top:${ty + TRASH_H + 2}px">쓰레기통</div>
         <div class="ts-bear" style="left:${L.bear[0]}px;top:${L.bear[1]}px;width:${L.bear[2]}px">${A.bear(this.bearMood)}</div>
         <div class="ts-bubble ts-say" style="left:${L.say[0]}px;top:${L.say[1]}px"></div>
         <div class="ts-ghost"></div>
@@ -686,6 +716,11 @@ export class ToastGame {
   private inWrap(x: number, y: number) {
     const [wx, wy] = this.layout.wrap
     return x >= wx - 20 && x <= wx + WRAP_W + 20 && y >= wy - 20 && y <= wy + WRAP_H + 20
+  }
+
+  private inTrash(x: number, y: number) {
+    const [tx, ty] = this.layout.trash
+    return x >= tx - 24 && x <= tx + TRASH_W + 24 && y >= ty - 30 && y <= ty + TRASH_H + 20
   }
 
   /** 큰 불판 근처인지 (재료를 불판 근처로 가져오면 올라가요) */
@@ -803,10 +838,13 @@ export class ToastGame {
   }
 
   private drop(src: Source, x: number, y: number) {
+    if (this.inTrash(x, y)) {
+      this.toTrash(src)
+      return
+    }
     const toWrap = this.inWrap(x, y)
     if (typeof src === 'number') {
       if (toWrap) this.slotToWrap(src)
-      else if (!this.nearGriddle(x, y) && this.slots[src] && doneness(this.slots[src]!) === 'burnt') this.discard(src)
       return
     }
     switch (src) {
@@ -833,8 +871,10 @@ export class ToastGame {
     if (!this.stage) return
     let cell = -1
     let wrap = false
+    let trash = false
     if (src !== null) {
-      if (this.inWrap(x, y)) wrap = true
+      if (this.inTrash(x, y)) trash = true
+      else if (this.inWrap(x, y)) wrap = true
       else if (this.nearGriddle(x, y)) {
         if (src === 'bread' || src === 'ham' || src === 'egg') cell = this.nearestSlot(x, y, (s) => s === null)
         else if (src === 'sauce') cell = this.nearestSlot(x, y, (s) => !!s && s.food === 'bread' && !s.sauce && doneness(s) !== 'burnt')
@@ -842,6 +882,7 @@ export class ToastGame {
     }
     this.stage.querySelectorAll<HTMLElement>('[data-cell]').forEach((c) => c.classList.toggle('is-over', Number(c.dataset.cell) === cell))
     this.stage.querySelector('.ts-wrap')?.classList.toggle('is-over', wrap)
+    this.stage.querySelector('.ts-trash')?.classList.toggle('is-over', trash)
   }
 
   private showGhost(src: Source) {
@@ -888,7 +929,7 @@ export class ToastGame {
       <div class="ts ts-result ts-fail">
         <div class="ts-result__head">
           <p class="ts-big">오늘 장사는 <em>여기까지…</em></p>
-          <p class="ts-sub">${TIME_LIMIT}초 안에 ${won(GOAL)}을 못 모았어요.</p>
+          <p class="ts-sub">${timeText(TIME_LIMIT)} 안에 ${won(GOAL)}을 못 모았어요.</p>
         </div>
         <div class="ts-result__stage" aria-hidden="true">
           <div class="ts-result__bear">${A.bear('sad')}</div>

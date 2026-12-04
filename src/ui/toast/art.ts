@@ -125,6 +125,12 @@ export const pickleJar = () =>
     .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10" fill="#9fcf6f"/><circle cx="${x}" cy="${y}" r="6" fill="#c9e8a3"/>`)
     .join('')}</svg>`
 
+/** 쓰레기통: 뚜껑(.ts-trash__lid)은 재료를 가져오면 열려요 */
+export const trashCan = (w = 96) =>
+  `<svg width="${w}" height="${(w * 100) / 96}" viewBox="0 0 96 100"><ellipse cx="48" cy="96" rx="34" ry="4" fill="#b98a55" opacity=".18"/><path d="M14 30h68l-7 60q-1 6-7 6H28q-6 0-7-6z" fill="#9fc9b8"/><path d="M20 30h56l-1 8H21z" fill="#86b5a3"/>${[34, 48, 62]
+    .map((x) => `<path d="M${x} 46v38" stroke="#bfe0d2" stroke-width="6" stroke-linecap="round"/>`)
+    .join('')}<g class="ts-trash__lid"><rect x="8" y="18" width="80" height="13" rx="6.5" fill="#b4dccb"/><rect x="36" y="9" width="24" height="12" rx="5" fill="none" stroke="#b4dccb" stroke-width="5"/><rect x="14" y="20" width="40" height="4" rx="2" fill="#fff" opacity=".55"/></g></svg>`
+
 // ---------- 김 · 연기 ----------
 
 export const sizzle = () =>
