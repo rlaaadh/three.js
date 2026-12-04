@@ -1069,8 +1069,9 @@ export class ToastGame {
             <p class="ts-sub">1분 동안 ${won(this.money)} 모았어요${isBest ? ' · <b>내 최고 기록!</b>' : ` · 내 최고 기록 ${won(best.money)} (${secText(best.time_sec)})`}</p>
           </div>
           <div class="ts-result__stage" aria-hidden="true">
+            <div class="ts-win__pile">${A.toastPile('left')}</div>
             <div class="ts-result__bear">${A.bear('joy')}</div>
-            <div class="ts-win__tray">${Array.from({ length: Math.min(this.toasts, 4) }, () => A.wrappedToast(96)).join('')}</div>
+            <div class="ts-win__pile">${A.toastPile('right')}</div>
           </div>
           <div class="ts-stats">
             <div class="ts-stat"><span>판 토스트</span><b>${this.toasts}개</b></div>

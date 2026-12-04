@@ -942,15 +942,15 @@
   padding-bottom: 0.4em;
 }
 
-.ts-win__tray {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.4em;
-  margin-bottom: 3%;
-  padding: 0.6em 1em 0.8em;
-  border-radius: 1em;
-  background: #f1d9a8;
-  box-shadow: 0 8px 16px rgba(150, 110, 60, 0.18);
+.ts-win__pile {
+  height: 62%;
+  aspect-ratio: 200 / 320;
+  margin-bottom: 2%;
+}
+
+.ts-win__pile svg {
+  height: 100%;
+  width: auto;
 }
 
 .ts-rank {
@@ -1112,9 +1112,8 @@
     height: 12em;
   }
 
-  .ts-win__tray svg {
-    width: 3.4em;
-    height: auto;
+  .ts-win__pile {
+    height: 70%;
   }
 
   .ts-rank {

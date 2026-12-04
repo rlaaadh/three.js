@@ -143,9 +143,27 @@ export const sizzle = () =>
 export const smoke = (dark = true) =>
   `<svg class="ts-smoke" width="70" height="60" viewBox="0 0 70 60"><g fill="none" stroke="${dark ? '#8a7d72' : '#cfc6bc'}" stroke-width="9" stroke-linecap="round" opacity="${dark ? 0.55 : 0.5}"><path d="M16 56q-10-14 0-26t0-26"/><path d="M46 56q10-14 0-26t0-26"/></g></svg>`
 
-/** 종이에 싼 토스트 */
-export const wrappedToast = (w = 124) =>
-  `<svg width="${w}" height="${(w * 150) / 124}" viewBox="0 0 124 150"><path d="M10 40l52-34 52 34v100q0 6-6 6H16q-6 0-6-6z" fill="#ffe2a2"/><path d="M14 56q48-20 96 0" stroke="#e3a356" stroke-width="10" fill="none"/><path d="M14 64q48-14 96 0" stroke="#b5dd8f" stroke-width="8" fill="none"/><path d="M14 72q48-10 96 0" stroke="#f08f86" stroke-width="8" fill="none"/><path d="M14 80q48-8 96 0" stroke="#ffd56a" stroke-width="8" fill="none"/><path d="M4 84h116v58q0 6-6 6H10q-6 0-6-6z" fill="#f6e7c8"/><text x="62" y="124" text-anchor="middle" ${HAND} font-size="18" fill="#b98a4a">토스트</text></svg>`
+/** 종이에 싼 토스트 (124 × 150 그림) */
+const WRAPPED = `<path d="M10 40l52-34 52 34v100q0 6-6 6H16q-6 0-6-6z" fill="#ffe2a2"/><path d="M14 56q48-20 96 0" stroke="#e3a356" stroke-width="10" fill="none"/><path d="M14 64q48-14 96 0" stroke="#b5dd8f" stroke-width="8" fill="none"/><path d="M14 72q48-10 96 0" stroke="#f08f86" stroke-width="8" fill="none"/><path d="M14 80q48-8 96 0" stroke="#ffd56a" stroke-width="8" fill="none"/><path d="M4 84h116v58q0 6-6 6H10q-6 0-6-6z" fill="#f6e7c8"/><text x="62" y="124" text-anchor="middle" ${HAND} font-size="18" fill="#b98a4a">토스트</text>`
+
+export const wrappedToast = (w = 124) => `<svg width="${w}" height="${(w * 150) / 124}" viewBox="0 0 124 150">${WRAPPED}</svg>`
+
+/**
+ * 성공 화면: 나무 쟁반 위에 쌓아 올린 포장 토스트 (몇 개를 팔았든 같은 그림)
+ * side: 왼쪽 더미는 3층 피라미드, 오른쪽 더미는 조금 낮고 하나가 비스듬히 기대 있어요
+ */
+export function toastPile(side: 'left' | 'right') {
+  const t = (x: number, y: number, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r} 43 52) scale(.7)">${WRAPPED}</g>`
+  const stack =
+    side === 'left'
+      ? t(8, 108, -2) + t(100, 108, 2) + t(54, 24, -1) + t(54, -58, 3)
+      : t(12, 108, 1) + t(104, 108, -1) + t(58, 26, -6)
+  const sparkle = (x: number, y: number, r: number) =>
+    `<path d="M${x} ${y - r}q${r * 0.18} ${r * 0.82} ${r} ${r}q${-r * 0.82} ${r * 0.18} ${-r} ${r}q${-r * 0.18} ${-r * 0.82} ${-r} ${-r}q${r * 0.82} ${-r * 0.18} ${r} ${-r}z" fill="#ffd36e"/>`
+  return `<svg viewBox="0 -80 200 320" width="100%" aria-hidden="true"><ellipse cx="100" cy="236" rx="96" ry="9" fill="#b98a55" opacity=".18"/><path d="M4 222h192l-10 14H14z" fill="#d6ac74"/><rect x="0" y="212" width="200" height="14" rx="7" fill="url(#ts-wood)"/>${stack}${
+    side === 'left' ? sparkle(176, -10, 11) + sparkle(16, 50, 7) : sparkle(26, 20, 10) + sparkle(178, 70, 7)
+  }</svg>`
+}
 
 // ---------- 곰돌이 요리사 ----------
 
