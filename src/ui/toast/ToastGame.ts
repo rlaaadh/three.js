@@ -355,7 +355,7 @@ export class ToastGame {
     this.root?.classList.remove('is-intro')
     this.renderScene()
     this.say('빵부터 올려 볼까?', 'hello', 1.8)
-    this.music.start(150)
+    this.music.start(144, 'toast')
   }
 
   private stepSlot(s: Slot, dt: number) {

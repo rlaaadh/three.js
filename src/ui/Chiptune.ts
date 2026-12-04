@@ -29,6 +29,7 @@ interface Song {
  * - play: 통통 튀는 C장조 4마디 (타자 · 설거지 · 얼초 · 잠 게임)
  * - book: 책장 넘기듯 잔잔한 F장조 8마디, 오르골 같은 세모파 (꼬맨틀: 천천히 생각하는 게임)
  * - jelly: 말랑말랑 통통 튀는 G장조 8마디 (말랑젤리 쌓기: 레벨이 오를수록 빨라져요)
+ * - toast: 장터처럼 신나는 D장조 8마디 (길거리 토스트: 묻고 답하듯 올라갔다 내려와요)
  */
 const SONGS = {
   play: { melody: MELODY, bass: BASS, lead: 'square', leadVolume: 0.045, hat: true },
@@ -65,6 +66,25 @@ const SONGS = {
     bass: [
       43, 50, 43, 50, 40, 47, 40, 47, 43, 50, 47, 50, 45, 52, 50, 47,
       48, 55, 48, 55, 43, 50, 43, 50, 45, 52, 50, 54, 43, 50, 43, null,
+    ],
+    lead: 'square',
+    leadVolume: 0.04,
+    hat: true,
+  },
+  toast: {
+    melody: [
+      69, 74, 74, 76, 78, null, 76, 74,
+      76, null, 71, 69, 71, null, null, null,
+      69, 74, 74, 76, 78, 81, 78, 76,
+      74, null, 76, null, 78, null, null, null,
+      79, null, 78, 76, 74, null, 71, 74,
+      76, 74, 71, 69, 66, null, 69, null,
+      71, 74, 76, 78, 81, 78, 76, 78,
+      74, null, 69, null, 74, null, null, null,
+    ],
+    bass: [
+      50, 57, 50, 57, 45, 52, 45, 52, 50, 57, 50, 57, 50, 54, 57, 54,
+      43, 50, 43, 50, 47, 54, 47, 54, 43, 50, 45, 52, 50, 57, 50, null,
     ],
     lead: 'square',
     leadVolume: 0.04,
