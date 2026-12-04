@@ -2,7 +2,7 @@ import { RANK_LIMIT, fetchRanking, submitRanking } from '../typing/ranking'
 
 /**
  * 길거리 토스트 랭킹 (Supabase). 다른 게임 랭킹과 같은 서버 · 같은 방식이에요.
- * 최고의 요리 랭킹: 1분 동안 목표 금액(8,000원)을 넘긴 판만 올라가고,
+ * 최고의 요리 랭킹: 1분 동안 목표 금액(7,000원)을 넘긴 판만 올라가고,
  * 모은 돈이 많은 순 → 같으면 목표 금액까지 걸린 시간이 짧은 순이에요.
  * 테이블 · 권한은 supabase/toast_scores.sql을 Supabase SQL Editor에서 한 번 실행하면 만들어져요.
  */
